@@ -1,0 +1,31 @@
+# 1. Python 运行产生的缓存垃圾
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 2. 虚拟环境（不能传，里面有几万个文件）
+venv/
+.venv/
+env/
+
+# 3. 存放 API 密钥的文件（绝对不能传，传了相当于泄露密码）
+.env
+
+# 4. 本地数据库文件
+*.db
+*.sqlite3
+
+# 5. 编辑器自带的配置文件夹
+.vscode/
+.idea/
+
+# 6. 系统自带的垃圾文件
+.DS_Store
+Thumbs.db
+
+# 7. 日志文件
+*.log
+
+# 8. 向量数据库的本地缓存（如果 2 号同学用了 Chroma 等本地向量库）
+chroma_db/
