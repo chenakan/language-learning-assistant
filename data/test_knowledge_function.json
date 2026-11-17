@@ -1,0 +1,86 @@
+[
+  {
+    "id": "function.definition",
+    "name": "函数的定义与调用",
+    "chapter": "函数",
+    "description": "函数是完成特定功能的独立代码块。C语言函数由返回类型、函数名、参数列表和函数体组成。定义时指定返回类型和参数，调用时通过函数名加实参列表执行。一个C程序至少包含一个main函数作为入口。",
+    "prerequisites": ["basics.data_type"],
+    "common_mistakes": [
+      "函数定义和声明不一致，导致编译报错",
+      "忘记写返回类型，默认返回 int 造成隐患",
+      "函数调用时忘记写圆括号，例如把 f 当成 f()"
+    ]
+  },
+  {
+    "id": "function.return_value",
+    "name": "返回值与return语句",
+    "chapter": "函数",
+    "description": "return语句用于结束函数执行并返回结果。返回值的类型必须与函数声明时的返回类型匹配。返回类型为void的函数表示不返回任何值，只能用return;（或不写return）。",
+    "prerequisites": ["function.definition"],
+    "common_mistakes": [
+      "void 函数里写 return 值，例如 return 0; 导致编译警告或错误",
+      "非void函数漏写return，返回值不确定",
+      "返回局部变量的地址，函数结束后该内存已失效"
+    ]
+  },
+  {
+    "id": "function.parameter",
+    "name": "参数传递（值传递）",
+    "chapter": "函数",
+    "description": "C语言默认采用值传递：调用函数时，实参的值被复制给形参，函数内修改形参不会影响实参。这是理解C语言指针的重要前提——要在函数内修改外部变量，必须传递变量的地址（指针）。",
+    "prerequisites": ["function.definition"],
+    "common_mistakes": [
+      "误以为函数内修改形参能改变实参的值",
+      "想交换两个变量的值却直接传值，结果交换失败",
+      "混淆实参和形参的概念"
+    ]
+  },
+  {
+    "id": "function.declaration",
+    "name": "函数声明与原型",
+    "chapter": "函数",
+    "description": "函数声明（原型）告诉编译器函数的返回类型、名称和参数类型，一般写在文件开头或头文件中。如果函数定义在使用它的代码之后，必须先声明，否则编译器可能报错或做错误的隐式类型推断。",
+    "prerequisites": ["function.definition"],
+    "common_mistakes": [
+      "函数定义放在main之后却没有提前声明，导致编译错误",
+      "声明和定义的参数列表不一致",
+      "忘记包含头文件，导致库函数未声明"
+    ]
+  },
+  {
+    "id": "function.recursion",
+    "name": "递归函数",
+    "chapter": "函数",
+    "description": "递归是函数直接或间接调用自身。递归必须包含终止条件（基线条件）和递归条件，否则会无限递归导致栈溢出。经典例子有计算阶乘、斐波那契数列、汉诺塔等。",
+    "prerequisites": ["function.definition", "function.return_value"],
+    "common_mistakes": [
+      "缺少终止条件导致无限递归、栈溢出（stack overflow）",
+      "递归过深导致栈空间耗尽",
+      "终止条件写错，永远无法到达"
+    ]
+  },
+  {
+    "id": "function.local_global",
+    "name": "局部变量与全局变量",
+    "chapter": "函数",
+    "description": "局部变量定义在函数内部，只在该函数内有效，函数结束后释放；全局变量定义在所有函数之外，整个程序都能访问。局部变量与全局变量同名时，函数内优先使用局部变量（就近原则）。",
+    "prerequisites": ["function.definition"],
+    "common_mistakes": [
+      "误以为局部变量在函数外也能使用",
+      "局部变量和全局变量同名时搞混了实际生效的变量",
+      "滥用全局变量导致程序难以理解和调试"
+    ]
+  },
+  {
+    "id": "function.stdlib",
+    "name": "常用库函数",
+    "chapter": "函数",
+    "description": "C标准库提供了大量现成函数，使用时需包含对应头文件。如printf/scanf（stdio.h）、strlen/strcpy（string.h）、sqrt/pow（math.h）、malloc/free（stdlib.h）等。合理使用库函数能大幅减少重复编码。",
+    "prerequisites": ["function.definition", "function.declaration"],
+    "common_mistakes": [
+      "使用库函数却忘记包含对应的头文件",
+      "使用数学函数时忘记在编译时链接 -lm（某些环境）",
+      "混用不同头文件中的同名函数"
+    ]
+  }
+]
