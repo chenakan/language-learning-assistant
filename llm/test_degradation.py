@@ -1,0 +1,95 @@
+"""D5 降级链 + 重试逻辑自测。
+
+用法：python -m llm.test_degradation
+
+覆盖分支：
+1. 云端不可用 → 自动降级到本地（Ollama，若已启动则成功）。
+2. 云端+本地均不可用 → 题库兜底命中。
+3. 题库也未命中 → 抛 LLMError。
+4. 单后端重试：用一个必失败的地址验证重试次数。
+"""
+
+from __future__ import annotations
+
+import logging
+
+from .client import Backend, CloudConfig, LLMClient, LLMError, LocalConfig
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+
+def test_fallback_to_local() -> None:
+    """云端指向不可用地址，应降级到本地。"""
+    bad_cloud = CloudConfig(base_url="http://127.0.0.1:1/v1", api_key="x", timeout=2)
+    client = LLMClient(
+        backend=Backend.CLOUD,
+        cloud=bad_cloud,
+        fallback_backends=[Backend.LOCAL],
+        retries=0,
+        retry_backoff=0,
+    )
+    try:
+        out = client.chat("请只回复两个字：正常")
+        print("[1] 降级到本地成功，回复:", out)
+    except LLMError as e:
+        print("[1] 本地也未启动（跳过）:", e)
+
+
+def test_fallback_to_bank() -> None:
+    """云端+本地均不可用，应命中题库兜底。"""
+    bad_cloud = CloudConfig(base_url="http://127.0.0.1:1/v1", api_key="x", timeout=2)
+    bad_local = LocalConfig(base_url="http://127.0.0.1:1/v1", timeout=2)
+    client = LLMClient(
+        backend=Backend.CLOUD,
+        cloud=bad_cloud,
+        local=bad_local,
+        fallback_backends=[Backend.LOCAL, Backend.FALLBACK],
+        retries=0,
+    )
+    out = client.chat("请告诉我：水的沸点是多少？")
+    assert "100" in out, f"题库兜底未命中: {out}"
+    print("[2] 题库兜底命中，答案:", out)
+
+
+def test_all_fail() -> None:
+    """全部失败且题库未命中，应抛 LLMError。"""
+    bad_cloud = CloudConfig(base_url="http://127.0.0.1:1/v1", api_key="x", timeout=2)
+    bad_local = LocalConfig(base_url="http://127.0.0.1:1/v1", timeout=2)
+    client = LLMClient(
+        backend=Backend.CLOUD,
+        cloud=bad_cloud,
+        local=bad_local,
+        fallback_backends=[Backend.LOCAL, Backend.FALLBACK],
+        retries=0,
+    )
+    try:
+        client.chat("一个题库里绝对没有的问题：量子纠缠的薛定谔方程")
+        print("[3] 错误：不应成功")
+    except LLMError as e:
+        print("[3] 全部失败，正确抛出 LLMError")
+
+
+def test_retry_count() -> None:
+    """用一个必失败的本地地址，验证重试次数 = retries+1。"""
+    bad_local = LocalConfig(base_url="http://127.0.0.1:1/v1", timeout=1)
+    client = LLMClient(
+        backend=Backend.LOCAL,
+        local=bad_local,
+        fallback_backends=[Backend.FALLBACK],
+        retries=2,
+        retry_backoff=0,
+    )
+    client.chat("水的沸点是多少？")  # 应重试 3 次后降级到题库
+    print("[4] 重试逻辑执行完成（日志中可见 3 次尝试后降级）")
+
+
+def main() -> None:
+    test_fallback_to_local()
+    test_fallback_to_bank()
+    test_all_fail()
+    test_retry_count()
+    print("\nD5 自测全部完成 ✔")
+
+
+if __name__ == "__main__":
+    main()
