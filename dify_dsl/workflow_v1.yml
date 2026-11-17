@@ -1,0 +1,589 @@
+app:
+  description: 单智能体编排：意图识别→工具分支（知识问答RAG/错题抽取/针对性出题/进度查询）→护栏拒答。对应实施方案§9.4四号位任务。
+  icon: 🧑‍🏫
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  mode: advanced-chat
+  name: C语言学习辅导AI助教
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: package
+  value:
+    plugin_unique_identifier: langgenius/tongyi:0.2.27@d9409c7d4e1ab9358330ee1c9897c29060f739657ec11e4aaab92f4265b376b6
+    version: null
+kind: app
+site:
+  chat_color_theme: null
+  chat_color_theme_inverted: false
+  copyright: null
+  custom_disclaimer: ''
+  default_language: zh-Hans
+  description: null
+  icon: 🧑‍🏫
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  input_placeholder: null
+  privacy_policy: null
+  show_workflow_steps: true
+  title: C语言学习辅导AI助教
+  use_icon_as_answer_icon: false
+version: 0.7.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload: {}
+    opening_statement: '你好！我是 C 语言学习辅导 AI 助教 🧑‍🏫 我可以：
+
+      1️⃣ 解答 C 语言知识点（带代码示例和引用）
+
+      2️⃣ 帮你登记错题并自动归类
+
+      3️⃣ 按薄弱点出针对性练习题
+
+      4️⃣ 解释掌握度与学习进度
+
+      试试问我：“指针和数组名有什么区别？”'
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - 指针和数组名有什么区别？
+    - 帮我记录一道数组越界的错题
+    - 我指针学得不好，出几道练习题
+    - 掌握度是怎么计算的？
+    suggested_questions_after_answer:
+      enabled: true
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: start-intent
+      source: start
+      sourceHandle: source
+      target: intent
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-kb-1
+      source: intent
+      sourceHandle: '1'
+      target: kb
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: kb-llm_qa
+      source: kb
+      sourceHandle: source
+      target: llm_qa
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_qa-ans_qa
+      source: llm_qa
+      sourceHandle: source
+      target: ans_qa
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-llm_extract-2
+      source: intent
+      sourceHandle: '2'
+      target: llm_extract
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_extract-validate
+      source: llm_extract
+      sourceHandle: source
+      target: validate
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: validate-ans_mistake
+      source: validate
+      sourceHandle: source
+      target: ans_mistake
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-llm_gen-3
+      source: intent
+      sourceHandle: '3'
+      target: llm_gen
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_gen-gen_check
+      source: llm_gen
+      sourceHandle: source
+      target: gen_check
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: gen_check-ans_practice
+      source: gen_check
+      sourceHandle: source
+      target: ans_practice
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-llm_progress-4
+      source: intent
+      sourceHandle: '4'
+      target: llm_progress
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_progress-ans_progress
+      source: llm_progress
+      sourceHandle: source
+      target: ans_progress
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-ans_refuse-5
+      source: intent
+      sourceHandle: '5'
+      target: ans_refuse
+      targetHandle: target
+      type: custom
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables: []
+      id: start
+      position:
+        x: 80
+        y: 300
+      type: custom
+    - data:
+        classes:
+        - id: '1'
+          name: 知识问答
+        - id: '2'
+          name: 错题录入
+        - id: '3'
+          name: 练习生成
+        - id: '4'
+          name: 进度查询
+        - id: '5'
+          name: 超范围
+        instruction: '把学生输入分到唯一一类：
+
+          知识问答：问 C 语言概念、语法、代码阅读、报错解释。
+
+          错题录入：学生报告自己做错的题、要求记录错题、描述自己的错误。
+
+          练习生成：要练习题、出题、针对性训练。
+
+          进度查询：问掌握度、学习进度、薄弱点、报告。
+
+          超范围：与 C 语言学习无关（闲聊、其他学科、写情书等）。
+
+          模棱两可时优先归为知识问答。'
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0
+          mode: chat
+          name: qwen-flash
+          provider: langgenius/tongyi/tongyi
+        query_variable_selector:
+        - sys
+        - query
+        selected: false
+        title: 意图识别（编排器）
+        type: question-classifier
+        vision:
+          enabled: false
+      id: intent
+      position:
+        x: 360
+        y: 300
+      type: custom
+    - data:
+        dataset_ids:
+        - ms98QnrK2sQ9lBP2cfsisox0e5S27mw0cik3gPtcWqtY4c7ftAIKl1rnS4LioOm+
+        multiple_retrieval_config:
+          reranking_model:
+            reranking_model_name: ''
+            reranking_provider_name: ''
+          score_threshold: null
+          top_k: 3
+        query_variable_selector:
+        - sys
+        - query
+        retrieval_mode: multiple
+        selected: false
+        title: 知识点检索（RAG）
+        type: knowledge-retrieval
+      id: kb
+      position:
+        x: 680
+        y: 80
+      type: custom
+    - data:
+        context:
+          enabled: true
+          variable_selector:
+          - kb
+          - result
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: true
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.5
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言学习辅导 AI 助教，只服务 C 语言学习。
+
+            要求：
+
+            1. 依据参考资料回答；资料不足时可补充可靠的 C 语言知识，不得编造。
+
+            2. 结构：先给结论 → 解释 → 可运行的 C 代码示例（```c 代码块）→ 易错点提醒。
+
+            3. 回答末尾另起一行标注引用的知识点编号，只能使用参考资料中出现的编号，格式：引用：pointer.basic, array.out_of_bounds。
+
+            4. 若问题与 C 语言无关，礼貌拒绝并引导回 C 语言话题。
+
+            5. 语言友好简洁，面向零基础新手。'
+        selected: false
+        title: 知识问答 Prompt
+        type: llm
+        vision:
+          enabled: false
+      id: llm_qa
+      position:
+        x: 980
+        y: 80
+      type: custom
+    - data:
+        answer: '{{#llm_qa.text#}}'
+        selected: false
+        title: 回复·问答
+        type: answer
+        variables: []
+      id: ans_qa
+      position:
+        x: 1280
+        y: 80
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.2
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言助教的错题登记工具。从学生描述中提取结构化信息，只输出一个 JSON 对象，不要任何额外文字或 markdown：
+
+            {"question":"题干","my_answer":"学生的答案","correct_answer":"正确答案","reason":"错误原因分析","knowledge_id":"知识点编号"}
+
+            规则：
+
+            - knowledge_id 只能从白名单选：basic.data_types, basic.variables, basic.operators,
+            basic.io, basic.cast, flow.if_switch, flow.loops, flow.nested, array.basic,
+            array.out_of_bounds, string.basic, func.basic, func.params, func.recursion,
+            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
+            struct.basic, file.basic, preproc.macro, preproc.include, stdlib.common
+
+            - 信息缺失时对应字段置空字符串 ""，并在 reason 中说明缺什么、应追问什么。
+
+            - 不得编造学生答案或正确答案。
+
+            - 无法归入白名单时 knowledge_id 置 ""。'
+        selected: false
+        title: 错题抽取 Prompt
+        type: llm
+        vision:
+          enabled: false
+      id: llm_extract
+      position:
+        x: 680
+        y: 280
+      type: custom
+    - data:
+        code: "import json, re\nWL = \"basic.data_types, basic.variables, basic.operators,\
+          \ basic.io, basic.cast, flow.if_switch, flow.loops, flow.nested, array.basic,\
+          \ array.out_of_bounds, string.basic, func.basic, func.params, func.recursion,\
+          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
+          \ struct.basic, file.basic, preproc.macro, preproc.include, stdlib.common\"\
+          .split(\", \")\ndef main(raw: str) -> dict:\n    m = re.search(r\"\\{[\\\
+          s\\S]*\\}\", raw or \"\")\n    if not m:\n        return {\"reply\": \"\
+          抽取失败：请补充题干、你的答案和正确答案，我再帮你登记。\", \"valid\": \"false\", \"mistake\": \"\"\
+          }\n    try:\n        d = json.loads(m.group(0))\n    except Exception:\n\
+          \        return {\"reply\": \"JSON 解析失败：请补充题干、你的答案和正确答案。\", \"valid\": \"\
+          false\", \"mistake\": \"\"}\n    fields = [\"question\", \"my_answer\",\
+          \ \"correct_answer\", \"reason\", \"knowledge_id\"]\n    for f in fields:\n\
+          \        d.setdefault(f, \"\")\n    missing = [f for f in [\"question\"\
+          , \"my_answer\", \"correct_answer\"] if not str(d.get(f, \"\")).strip()]\n\
+          \    if d.get(\"knowledge_id\") not in WL:\n        d[\"knowledge_id\"]\
+          \ = \"\"\n    if missing:\n        ask = \"、\".join(missing)\n        return\
+          \ {\"reply\": \"信息不全（缺：\" + ask + \"）。请补充后我再登记。\\n当前解析：\" + json.dumps(d,\
+          \ ensure_ascii=False), \"valid\": \"false\", \"mistake\": json.dumps(d,\
+          \ ensure_ascii=False)}\n    card = \"✅ 错题确认卡片\\n题干：\" + d[\"question\"]\
+          \ + \"\\n我的答案：\" + d[\"my_answer\"] + \"\\n正确答案：\" + d[\"correct_answer\"\
+          ] + \"\\n错误原因：\" + d[\"reason\"] + \"\\n知识点：\" + (d[\"knowledge_id\"] or\
+          \ \"未归类\") + \"\\n（演示编排：确认后由应用写入错题本并拉低对应掌握度）\"\n    return {\"reply\": card,\
+          \ \"valid\": \"true\", \"mistake\": json.dumps(d, ensure_ascii=False)}"
+        code_language: python3
+        outputs:
+          mistake:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+          valid:
+            children: null
+            type: string
+        selected: false
+        title: 校验与归类（白名单）
+        type: code
+        variables:
+        - value_selector:
+          - llm_extract
+          - text
+          variable: raw
+      id: validate
+      position:
+        x: 980
+        y: 280
+      type: custom
+    - data:
+        answer: '{{#validate.reply#}}'
+        selected: false
+        title: 回复·错题确认
+        type: answer
+        variables: []
+      id: ans_mistake
+      position:
+        x: 1280
+        y: 280
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.4
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言助教的出题工具。根据学生消息中提到的薄弱知识点生成 3 道针对性练习题；未指明时默认针对指针与内存。只输出 JSON
+            数组，不要额外文字：
+
+            [{"knowledge_id":"...","type":"choice 或 output_predict","stem":"题干","options":["A.
+            ...","B. ...","C. ...","D. ..."],"answer":"...","explanation":"解析","difficulty":1}]
+
+            规则：
+
+            - knowledge_id 只能从白名单选：basic.data_types, basic.variables, basic.operators,
+            basic.io, basic.cast, flow.if_switch, flow.loops, flow.nested, array.basic,
+            array.out_of_bounds, string.basic, func.basic, func.params, func.recursion,
+            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
+            struct.basic, file.basic, preproc.macro, preproc.include, stdlib.common
+
+            - choice 题必须 4 个选项，answer 为选项字母；output_predict 题给出完整可运行代码问输出，options 为空数组，answer
+            为预期输出文本。
+
+            - 输出前逐题自检答案正确性（在心里编译运行）。
+
+            - difficulty 取 1-3，围绕高频易错点：数组越界、=与==、scanf忘&、整数除法截断、野指针、malloc忘free。'
+        selected: false
+        title: 针对性出题 Prompt
+        type: llm
+        vision:
+          enabled: false
+      id: llm_gen
+      position:
+        x: 680
+        y: 480
+      type: custom
+    - data:
+        code: "import json, re\ndef main(raw: str) -> dict:\n    m = re.search(r\"\
+          \\[[\\s\\S]*\\]\", raw or \"\")\n    if not m:\n        return {\"reply\"\
+          : \"出题失败，已降级：请稍后重试或联系助教获取种子题库练习。\", \"count\": \"0\"}\n    try:\n      \
+          \  qs = json.loads(m.group(0))\n    except Exception:\n        return {\"\
+          reply\": \"出题格式校验失败，已降级：请稍后重试。\", \"count\": \"0\"}\n    ok = []\n    for\
+          \ q in qs:\n        if not isinstance(q, dict):\n            continue\n\
+          \        if not q.get(\"stem\") or not q.get(\"answer\"):\n            continue\n\
+          \        if q.get(\"type\") == \"choice\" and len(q.get(\"options\") or\
+          \ []) != 4:\n            continue\n        ok.append(q)\n    if not ok:\n\
+          \        return {\"reply\": \"题目全部未过质量闸门，已降级种子题库（演示编排中由应用提供）。\", \"count\"\
+          : \"0\"}\n    lines = [\"\U0001F4DD 针对性练习（共 \" + str(len(ok)) + \" 题）\"\
+          ]\n    for i, q in enumerate(ok, 1):\n        lines.append(str(i) + \".\
+          \ [\" + str(q.get(\"knowledge_id\", \"\")) + \" | 难度\" + str(q.get(\"difficulty\"\
+          , 1)) + \"] \" + q[\"stem\"])\n        for op in q.get(\"options\") or []:\n\
+          \            lines.append(\"   \" + op)\n        lines.append(\"   答案：\"\
+          \ + str(q[\"answer\"]) + \"｜解析：\" + str(q.get(\"explanation\", \"\")))\n\
+          \    return {\"reply\": \"\\n\".join(lines), \"count\": str(len(ok))}"
+        code_language: python3
+        outputs:
+          count:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+        selected: false
+        title: 题目质量闸门
+        type: code
+        variables:
+        - value_selector:
+          - llm_gen
+          - text
+          variable: raw
+      id: gen_check
+      position:
+        x: 980
+        y: 480
+      type: custom
+    - data:
+        answer: '{{#gen_check.reply#}}'
+        selected: false
+        title: 回复·练习
+        type: answer
+        variables: []
+      id: ans_practice
+      position:
+        x: 1280
+        y: 480
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: true
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.4
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言助教的学习进度顾问。
+
+            1. 解释掌握度算法：掌握度 = 近期作答加权正确率 × 100，权重按时间指数衰减（越近越重要）；新错题计入一次错误作答；无记录标“未评估”。
+
+            2. 结合学生提到的知识点给出复习建议与下一步练习方向（优先补薄弱点）。
+
+            3. 如实说明：本编排演示未接数据库，真实分数以应用报告页雷达图为准。
+
+            只回答 C 语言学习相关话题。'
+        selected: false
+        title: 进度报告 Prompt
+        type: llm
+        vision:
+          enabled: false
+      id: llm_progress
+      position:
+        x: 680
+        y: 680
+      type: custom
+    - data:
+        answer: '{{#llm_progress.text#}}'
+        selected: false
+        title: 回复·进度
+        type: answer
+        variables: []
+      id: ans_progress
+      position:
+        x: 1280
+        y: 680
+      type: custom
+    - data:
+        answer: 我是 C 语言学习助教，这个问题超出我的服务范围啦 😊 试试问我指针、数组、函数，或者说“帮我记录一道错题”“给我出几道练习题”。
+        selected: false
+        title: 护栏·拒答
+        type: answer
+        variables: []
+      id: ans_refuse
+      position:
+        x: 680
+        y: 880
+      type: custom
+  rag_pipeline_variables: []

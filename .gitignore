@@ -33,3 +33,4 @@ chroma_db/
 # 9. 忽略Dify本地运行产生的数据卷和真实环境变量
 deploy/vplumes/
 deploy/.env
+/deploy/volumes
