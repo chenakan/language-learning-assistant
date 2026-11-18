@@ -30,7 +30,14 @@ Thumbs.db
 # 8. 向量数据库的本地缓存（如果 2 号同学用了 Chroma 等本地向量库）
 chroma_db/
 
-# 9. 忽略Dify本地运行产生的数据卷和真实环境变量
-deploy/vplumes/
+# 9. 忽略 Dify 本地运行产生的数据卷和真实环境变量
 deploy/.env
-/deploy/volumes
+
+# 10. volumes 下的运行期数据不入库，但 sandbox 的运行配置必须提交
+#     缺 deploy/volumes/sandbox/conf/config.yaml 时 sandbox 容器会 panic 重启
+/deploy/volumes/*
+!/deploy/volumes/sandbox/
+/deploy/volumes/sandbox/*
+!/deploy/volumes/sandbox/conf/
+/deploy/volumes/sandbox/conf/*
+!/deploy/volumes/sandbox/conf/config.yaml
