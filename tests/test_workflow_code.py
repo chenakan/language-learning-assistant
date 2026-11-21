@@ -43,6 +43,8 @@ class TestWorkflowCode(unittest.TestCase):
         result = node_main("gen_check")(raw)
         self.assertEqual(result["count"], "1")
         self.assertIn("int main", json.loads(result["bank"])[0]["code"])
+        self.assertIn("```c\n#include <stdio.h>", result["reply"])
+        self.assertNotIn("答案：3", result["reply"])
 
     def test_grade_prep_uses_saved_output_code(self):
         code = "#include <stdio.h>\nint main(void){printf(\"20\");return 0;}"

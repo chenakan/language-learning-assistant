@@ -787,7 +787,7 @@ workflow:
           bank\": \"[]\"}\n    lines = [\"\U0001F4DD 针对性练习（共 \" + str(len(ok)) + \"\
           \ 题）\"]\n    for i, q in enumerate(ok, 1):\n        lines.append(str(i)\
           \ + \". [\" + str(q.get(\"knowledge_id\", \"\")) + \" | 难度\" + str(q.get(\"\
-          difficulty\", 1)) + \"] \" + q[\"stem\"])\n        for op in q.get(\"options\"\
+          difficulty\", 1)) + \"] \" + q[\"stem\"])\n        if q.get(\"type\") == \"output_predict\":\n            lines.append(\"```c\\n\" + q[\"code\"].strip() + \"\\n```\")\n        for op in q.get(\"options\"\
           ) or []:\n            lines.append(\"   \" + op)\n    lines.append(\"\\\
           n作答后直接回复（如“第1题选B”或给出程序输出），我会判题并更新掌握度。答案先不公布哦。\")\n    return {\"reply\"\
           : \"\\n\".join(lines), \"count\": str(len(ok)), \"bank\": json.dumps(ok,\
