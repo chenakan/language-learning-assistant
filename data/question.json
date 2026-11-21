@@ -1,0 +1,41 @@
+[
+  {
+    "question": "以下程序的输出是（ ）\n```c\nstruct HAR {\n    int x,y;\n    struct HAR *p;\n} h[2];\nint main()\n{\n    h[0].x = 1;\n    h[0].y = 2;\n    h[1].x = 3;\n    h[1].y = 4;\n    h[0].p = &h[1];\n    h[1].p = h;\n    printf(\"%d,%d \\n\", (h[0].p)->x, (h[1].p)->y);\n}\n```",
+    "options": [
+      "A. 1,2",
+      "B. 2,3",
+      "C. 1,4",
+      "D. 3,2"
+    ],
+    "answer": "D",
+    "explanation": "【详细解析】本题考查结构体数组与结构体指针的引用。\n\n1. 首先，h 是一个大小为 2 的结构体数组，分别对 h[0] 和 h[1] 的 x、y 赋值（h[0].x=1, h[0].y=2, h[1].x=3, h[1].y=4）。\n2. 接着，`h[0].p = &h[1];` 将 h[0] 的指针成员 p 指向 h[1] 的地址；`h[1].p = h;` 将 h[1] 的指针成员 p 指向数组 h 的首地址（即 h[0] 的地址）。\n3. `printf` 中 `(h[0].p)->x` 等价于 `h[1].x`，值为 3；`(h[1].p)->y` 等价于 `h[0].y`，值为 2。\n4. 因此输出结果为 3,2。\n\n**其他选项错误原因：**\nA 选项 (1,2)：这是直接访问 h[0] 的 x 和 y，未理解指针指向。\nB 选项 (2,3)：混淆了结构体成员的偏移。\nC 选项 (1,4)：未理解指针赋值后的内存指向关系。",
+    "difficulty": "medium",
+    "knowledge_id": "struct.pointer_access"
+  },
+  {
+    "question": "下面程序的运行结果是（ ）\n```c\n#include <stdio.h>\nint main() {\n    int a=1, b=10;\n    do {\n        b-=a;\n        a++;\n    }while(b--<0);\n    printf(\"a=%d,b=%d\\n\", a, b);\n}\n```",
+    "options": [
+      "A. a=3,b=11",
+      "B. a=2,b=8",
+      "C. a=1,b=-1",
+      "D. a=4,b=9"
+    ],
+    "answer": "B",
+    "explanation": "【详细解析】本题考查 do-while 循环与后置自减运算符（b--）。\n\n1. 初始状态：a=1, b=10。进入 do-while 循环体。\n2. 第一次循环：`b -= a` 即 b = 10 - 1 = 9；随后 `a++`，a 变为 2。\n3. 判断条件：`while(b-- < 0)`。先取 b 的值 9 判断，9 < 0 为假（false），循环结束。然后执行后置自减 `b--`，b 的值变为 8。\n4. 最终输出：a=2, b=8。\n\n**其他选项错误原因：**\nA 选项：误以为条件判断为真继续循环。\nC 选项：未正确计算循环体内部 b 的变化。\nD 选项：混淆了前置/后置自减，以及循环次数。",
+    "difficulty": "medium",
+    "knowledge_id": "control.while_do"
+  },
+  {
+    "question": "经过表达式 a = 5 ? 0 : 1 的运算, 变量 a 的最终值是?",
+    "options": [
+      "A. 5",
+      "B. 1",
+      "C. 0",
+      "D. TRUE"
+    ],
+    "answer": "C",
+    "explanation": "【详细解析】本题考查 C 语言中的条件运算符（三目运算符 `? :`）的用法。\n\n1. 语法规则为：`条件表达式 ? 表达式1 : 表达式2`。如果条件为真（非0），则整个表达式的值为表达式1；如果为假（0），则值为表达式2。\n2. 本题中，条件表达式是 `5`。在 C 语言中，非 0 值在条件判断中被当作 true。\n3. 因此，执行表达式1，即 `0`。所以 `a` 被赋值为 0。\n\n**其他选项错误原因：**\nA 选项：5 是条件表达式的值，不是最终返回结果。\nB 选项：1 是条件为 false 时的值，而本题条件为 true。\nD 选项：TRUE 不是有效的数值结果。",
+    "difficulty": "easy",
+    "knowledge_id": "basics.operator_precedence"
+  }
+]
