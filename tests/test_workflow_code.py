@@ -151,6 +151,27 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("🎯 学习目标", result["reply"])
         self.assertIn("📈 近7天趋势", result["reply"])
 
+    def test_learning_report_uses_seven_day_time_decay(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": True, "ts": now - 7 * 86400},
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
+        ])
+        result = node_main("mastery_report")(records, "[]", "[]")
+        report = json.loads(result["report_json"])
+        self.assertEqual(report["mastery"][0]["score"], 33.3)
+
+    def test_weak_points_prefer_more_frequent_mistakes(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
+        ])
+        result = node_main("weak_calc")(records, "[]", "[]")
+        self.assertEqual(result["weak_ids"].split(",")[:2],
+                         ["memory.malloc_free", "pointer.basic"])
+
     def test_empty_learning_report_is_structured(self):
         result = node_main("mastery_report")("[]", "[]", "[]")
         report = json.loads(result["report_json"])

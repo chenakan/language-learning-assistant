@@ -9,19 +9,13 @@
 | 文件 | 说明 |
 |---|---|
 | `dify_dsl/c_language_tutor_agent.yml` | Dify DSL（不含任何密钥、不含知识库文档内容） |
-| `data/c_knowledge_cards.txt` | 知识库数据：39 张知识点卡片（团队 data/knowledge 真实 28 ID + 函数 3 ID + 指针与内存 8 ID），覆盖方案 §6.1 七章 |
-| `data/c_question_bank.json` | 种子题库：23 题（第6章指针与内存 12 题，4号位出题，待2号位交叉审核）；全部 knowledge_id 已对齐 39 ID 白名单；含 difficulty / reviewer 字段，输出预测/填空/编程题全部经 gcc 沙箱实测 |
-| `data/knowledge/chapter4.md` | 补充知识卡（函数章 3 张），团队格式 |
 | `data/knowledge/chapter6.md` | 4号位知识卡（指针与内存章 8 张），符合制作要求的 8–10 张 |
 | `core/grader.py` | 分级判题器：L1 精确匹配；L2/L3/L4 gcc 编译运行比对 stdout/测试用例 |
 | `core/runner.py` | 沙箱内执行器（编译超时 10s、单用例运行超时 5s、输出截断 64KB） |
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB） |
-| `core/mastery.py` | 掌握度算法：近期作答加权正确率×100，权重每 7 天减半 |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
-| `tests/test_mastery.py` | 掌握度单测（11 项，无需 Docker） |
 | `tests/test_grader.py` | 判题器单测（14 项，其中 9 项需 Docker；含死循环、非零退出、网络隔离与纯编译检查） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（14 项，需 PyYAML，无需 Docker；含目标增删查、目标优先出题、报告结构与趋势） |
-| `tests/verify_bank.py` | 题库答案实测脚本：把全部输出预测/填空/编程题送进 gcc 沙箱跑一遍 |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（16 项，需 PyYAML，无需 Docker；含目标、报告、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -42,7 +36,7 @@ Dify 工作室 → 导入 DSL → 选择 `dify_dsl/c_language_tutor_agent.yml`�
 通义用户在 Dify 的模型供应商设置中安装通义插件并填入自己的 API Key；其他厂商在同一位置配置对应插件和 Key 即可。
 
 ### 3. 手动上传知识库数据（必做）
-1. 知识库 → 创建知识库 → 导入已有文本 → 上传 `data/c_knowledge_cards.txt`
+1. 知识库 → 创建知识库 → 导入已有文本 → 上传团队最终合入的 `data/knowledge/chapter*.md` 文件。本 PR 仅新增 `chapter6.md`，其他章节由对应负责人提供，不再重复提交汇总卡。
 2. 分段设置选**自定义**：
    - 分段标识符：`\n\n`（空行，保证一张卡片一个分段）
    - 分段最大长度：`1024` tokens
@@ -101,11 +95,11 @@ python core/grader_server.py
 ⑧ 错题查询（Python 读会话变量）→ 错题本列表 + 错得最多 Top3；
 ⑨ 学习目标解析 LLM → Python 增删查与校验 → 保存 `learning_goals` → 回复。
 
-**知识点 ID 对齐（本次审查修正）**：白名单 = 团队 `data/knowledge/*.md` 的 28 个真实 ID + 函数补充 3 ID + 指针与内存 8 ID，共 39 个。4号位负责的 8 个指针与内存 ID 为 pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free / pointer.null / pointer.const / pointer.string / memory.realloc。错题抽取、出题、判题、掌握度均使用同一白名单；无法可靠归类时保留“未归类”，不强行猜测。对应补充文件为 `data/knowledge/chapter4.md` 与 `data/knowledge/chapter6.md`，团队合入时应保持上述 ID 一致。
+**知识点 ID 对齐**：DSL 白名单覆盖团队规划的 39 个 ID。本 PR 仅新增 `data/knowledge/chapter6.md` 的 8 个指针与内存 ID：pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free / pointer.null / pointer.const / pointer.string / memory.realloc；其余 ID 由团队 `data/knowledge/` 的对应分章提供。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队合入后应核对各分章实际 ID；若其他章节使用不同命名，须先统一团队数据与 DSL，不能用重复汇总文件掩盖冲突。
 
 **多轮记忆**：5 个会话变量 `records`（作答记录）/ `mistakes`（错题本）/ `pending_mistake`（待确认错题）/ `last_practice`（最近练习含答案）/ `learning_goals`（学习目标），由变量赋值节点持久化，练习、判题、目标与报告直接读真实记录。
 **四号位 → 五号位数据契约**：`learning_goals` 是 JSON 数组，每项为 `{"knowledge_id":"pointer.basic","target_score":80,"deadline_ts":时间戳,"created_ts":时间戳}`；同一知识点再次设置会更新原目标。学习报告节点的 `report_json` 为 JSON 字符串，包含 `generated_ts`、`storage_scope`、`total_attempts`、`correct_attempts`、`mastery`、`weak_points`、`mistake_distribution`、`goals`、`trend`。`goals[]` 含 `current_score / target_score / gap / deadline_ts / status`；`trend` 含最近 7 天、此前 7 天正确率及百分点变化。五号位报告页应复用这些字段，不另算一套掌握度。
-**掌握度（§8.4）**：掌握度 = 近期作答加权正确率 × 100，权重 = 0.5^(距今天数/7)；新错题计一次错误作答；无记录 = "未评估"；低于 60 分列为薄弱点。未完成目标优先进入薄弱点排序，达到 `target_score` 后不再因该目标强制优先。
+**掌握度（§8.4）**：掌握度 = 近期作答加权正确率 × 100，权重 = 0.5^(距今天数/7)；新错题计一次错误作答；无记录 = "未评估"；低于 60 分列为薄弱点。未完成目标优先进入薄弱点排序，达到 `target_score` 后不再因该目标强制优先。算法只保留 DSL 节点内这一套实现，回归测试直接执行节点代码，避免独立副本与线上逻辑不一致。
 **异常兜底**：JSON 解析失败降级追问；目标知识点必须在 39 ID 白名单内，分数限 1–100、期限限 1–365 天；判题服务不可达时选择题走本地 L1；沙箱超时/编译错误都有友好提示，不会崩溃。
 
 > 注意：在 Dify 里**重新发布**工作流会重置已有会话的会话变量（平台行为）。演示时请先发布再开始会话，中途不要重复发布。
@@ -114,11 +108,6 @@ python core/grader_server.py
 
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
-python tests/test_mastery.py -v       # 11 项掌握度单测（无需 Docker）
 python tests/test_grader.py -v        # 14 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 14 项 DSL 代码节点测试（无需 Docker）
-python core/grader_server.py          # 另开终端启动判题服务后：
-python tests/verify_bank.py           # 题库 23 题全部实测（输出预测/填空/编程跑 gcc）
+python tests/test_workflow_code.py -v # 16 项 DSL 代码节点测试（无需 Docker）
 ```
-
-`data/c_question_bank.json` 是标准参照与评测基准：工作流练习题由 LLM 实时生成，题库文件不直接参与运行。第6章 12 题（Q010–Q012、Q015–Q023）覆盖 pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free 各 3 题，题型配比 选择7 : 输出预测3 : 填空1 : 编程1，reviewer 字段标注待2号位交叉审核。其余 11 题的 knowledge_id 已重映射到团队真实 ID（如 Q001→basics.integer_division、Q003→basics.format_io、Q014→preprocessor.macro），23 题全部落在 39 ID 白名单内。
