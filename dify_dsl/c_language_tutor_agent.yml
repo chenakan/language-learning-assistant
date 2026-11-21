@@ -1,5 +1,5 @@
 app:
-  description: 单智能体编排：意图识别→工具分支（知识问答RAG/错题抽取/针对性出题/进度查询）→护栏拒答。对应实施方案§9.4四号位任务。
+  description: 单智能体编排：知识问答RAG/错题/目标导向练习/判题/学习目标/学习报告。目标与作答、错题和掌握度共享会话数据，供五号位报告界面复用。
   icon: 🧑‍🏫
   icon_background: '#E4FBCC'
   icon_type: emoji
@@ -63,6 +63,14 @@ workflow:
     - last_practice
     value: '[]'
     value_type: string
+  - description: 学习目标JSON数组：knowledge_id/target_score/deadline_ts/created_ts
+    id: 7f88ab5f-00db-4938-a771-e54dd7abfa8d
+    name: learning_goals
+    selector:
+    - conversation
+    - learning_goals
+    value: '[]'
+    value_type: string
   environment_variables: []
   features:
     file_upload: {}
@@ -76,9 +84,11 @@ workflow:
 
       4️⃣ 判题：回复选项或输出，代码题进 gcc 沙箱实测
 
-      5️⃣ 掌握度画像与薄弱点分析
+      5️⃣ 学习报告：掌握度、目标差距、7日趋势与错题分布
 
-      试试问我：“指针和数组名有什么区别？”'
+      6️⃣ 学习目标：设置、查看或清除知识点目标，未完成目标优先练习
+
+      试试问我：“指针和数组名有什么区别？”或“我要在一周内把指针基础学到80分”'
     retriever_resource:
       enabled: true
     sensitive_word_avoidance:
@@ -89,7 +99,9 @@ workflow:
     - 指针和数组名有什么区别？
     - 帮我记录一道数组越界的错题
     - 我指针学得不好，出几道练习题
-    - 我的掌握度怎么样？
+    - 我的学习报告怎么样？
+    - 我要在一周内把指针基础学到80分
+    - 查看我的学习目标
     - 查错题本
     suggested_questions_after_answer:
       enabled: true
@@ -369,6 +381,46 @@ workflow:
       target: ans_mistakes
       targetHandle: target
       type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-llm_goal_parse-9
+      source: intent
+      sourceHandle: '9'
+      target: llm_goal_parse
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_goal_parse-goal_update
+      source: llm_goal_parse
+      sourceHandle: source
+      target: goal_update
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: goal_update-va_goal
+      source: goal_update
+      sourceHandle: source
+      target: va_goal
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: va_goal-ans_goal
+      source: va_goal
+      sourceHandle: source
+      target: ans_goal
+      targetHandle: target
+      type: custom
     nodes:
     - data:
         selected: false
@@ -389,7 +441,7 @@ workflow:
         - id: '3'
           name: 练习生成
         - id: '4'
-          name: 进度查询
+          name: 学习报告
         - id: '5'
           name: 作答判题
         - id: '6'
@@ -398,6 +450,8 @@ workflow:
           name: 超范围
         - id: '8'
           name: 错题查询
+        - id: '9'
+          name: 学习目标
         instruction: '你是 C 语言学习助教的意图路由器。把学生最新消息归入且仅归入一类：
 
           1 知识问答：问 C 语言概念、语法、代码解释、区别对比。
@@ -406,7 +460,7 @@ workflow:
 
           3 练习生成：要练习题、出题、针对性训练。
 
-          4 进度查询：问掌握度、薄弱点、学习进度、画像、错题数量统计。
+          4 学习报告：问掌握度、薄弱点、学习进度、学习报告、画像、错题数量统计或目标完成情况。
 
           5 作答判题：回答练习题（选项字母、程序输出、提交代码），或要求判题/批改/检查答案。
 
@@ -416,7 +470,9 @@ workflow:
 
           8 错题查询：查看已记录的错题内容。典型说法："查错题本""我上次错了哪题""看看我的错题""错题列表"。
 
-          规则：短回复如"B""2""确认"必须结合上下文判断（上下文在出题→5，在错题卡片→6）；含"错题"时：要记录→2，要查看内容→8，问统计/掌握度→4；模糊时优先
+          9 学习目标：设置、修改、查看或清除学习目标。典型说法："我要一周内把指针基础学到80分""查看我的目标""取消文件操作目标"。
+
+          规则：短回复如"B""2""确认"必须结合上下文判断（上下文在出题→5，在错题卡片→6）；含"错题"时：要记录→2，要查看内容→8，问统计/掌握度→4；含"目标"时：设置/修改/查看/清除目标→9，问目标完成情况或学习报告→4；模糊时优先
           1。'
         memory:
           query_prompt_template: '{{#sys.query#}}'
@@ -666,7 +722,7 @@ workflow:
           \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
           \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
           \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
-          .split(\", \")\ndef main(records: str, mistakes: str) -> dict:\n    try:\
+          .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
           \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
           \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
           \ []\n    now = time.time()\n    def score(kid):\n        num = den = 0.0\n\
@@ -674,10 +730,10 @@ workflow:
           \            w = 0.5 ** (max(0.0, (now - float(r.get(\"ts\", now))) / 86400.0)\
           \ / 7.0)\n            den += w\n            if r.get(\"correct\"): num +=\
           \ w\n        return None if den == 0 else round(num / den * 100, 1)\n  \
-          \  def errcount(kid):\n        return sum(1 for r in rs if r.get(\"knowledge_id\") == kid and not r.get(\"correct\"))\n    if not any(isinstance(r, dict) and r.get(\"knowledge_id\") in WL for r in rs):\n        weak = [\"pointer.basic\", \"pointer.array_relation\", \"memory.malloc_free\"]\n        return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"暂无有效作答记录，默认从指针基础、数组关系与动态内存开始摸底\"}\n    ranked = []\n    for kid in WL:\n        s = score(kid)\n\
-          \        ranked.append((s is None, s if s is not None else 0.0, -errcount(kid),\
-          \ kid))\n    ranked.sort()\n    weak = [x[3] for x in ranked[:3]]\n    parts\
-          \ = [k + (\"(未评估)\" if score(k) is None else \"(\" + str(score(k)) + \"\
+          \  gs = json.loads(learning_goals or \"[]\")\n    active_goals = [g.get(\"knowledge_id\") for g in gs if g.get(\"knowledge_id\") in WL and (score(g[\"knowledge_id\"]) is None or score(g[\"knowledge_id\"]) < float(g.get(\"target_score\", 80)))]\n    def errcount(kid):\n        return sum(1 for r in rs if r.get(\"knowledge_id\") == kid and not r.get(\"correct\"))\n    if not any(isinstance(r, dict) and r.get(\"knowledge_id\") in WL for r in rs):\n        weak = active_goals[:3] if active_goals else [\"pointer.basic\", \"pointer.array_relation\", \"memory.malloc_free\"]\n        if active_goals:\n            return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"优先完成学习目标：\" + \"、\".join(weak)}\n        return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"暂无有效作答记录，默认从指针基础、数组关系与动态内存开始摸底\"}\n    ranked = []\n    for kid in WL:\n        s = score(kid)\n\
+          \        ranked.append((0 if kid in active_goals else 1, s is None, s if s is not None else 0.0, -errcount(kid),\
+          \ kid))\n    ranked.sort()\n    weak = [x[4] for x in ranked[:3]]\n    parts\
+          \ = [(\"目标·\" if k in active_goals else \"\") + k + (\"(未评估)\" if score(k) is None else \"(\" + str(score(k)) + \"\
           分)\") for k in weak]\n    return {\"weak_ids\": \",\".join(weak), \"weak_text\"\
           : \"、\".join(parts) if parts else \"暂无记录，均匀覆盖各章\"}"
         code_language: python3
@@ -700,6 +756,10 @@ workflow:
           - conversation
           - mistakes
           variable: mistakes
+        - value_selector:
+          - conversation
+          - learning_goals
+          variable: learning_goals
       id: weak_calc
       position:
         x: 680
@@ -856,7 +916,7 @@ workflow:
           \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
           \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
           \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
-          .split(\", \")\ndef main(records: str, mistakes: str) -> dict:\n    try:\
+          .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
           \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
           \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
           \ []\n    now = time.time()\n    def score(kid):\n        num = den = 0.0\n\
@@ -864,9 +924,9 @@ workflow:
           \            w = 0.5 ** (max(0.0, (now - float(r.get(\"ts\", now))) / 86400.0)\
           \ / 7.0)\n            den += w\n            if r.get(\"correct\"): num +=\
           \ w\n        return None if den == 0 else round(num / den * 100, 1)\n  \
-          \  lines = [\"\U0001F4CA 学习进度报告\", \"公式：掌握度 = 近期作答加权正确率 × 100（权重每 7 天减半，越近越重要；新错题计一次错误作答）\"\
-          , \"\"]\n    evaluated = [(score(k), k) for k in WL if score(k) is not None]\n\
-          \    if not evaluated and not ms:\n        lines.append(\"当前无任何作答/错题记录 →\
+          \  lines = [\"\U0001F4CA 学习报告\", \"公式：掌握度 = 近期作答加权正确率 × 100（权重每 7 天减半，越近越重要；新错题计一次错误作答）\"\
+          , \"\"]\n    evaluated = [(score(k), k) for k in WL if score(k) is not None]\n    gs = json.loads(learning_goals or \"[]\")\n    goal_reports = []\n    for g in gs:\n        kid = g.get(\"knowledge_id\")\n        if kid not in WL: continue\n        current = score(kid)\n        target = float(g.get(\"target_score\", 80))\n        deadline = float(g.get(\"deadline_ts\", now))\n        status = \"未评估\" if current is None else \"已达成\" if current >= target else \"已逾期\" if deadline < now else \"进行中\"\n        goal_reports.append({\"knowledge_id\": kid, \"current_score\": current, \"target_score\": target, \"gap\": None if current is None else round(max(0.0, target - current), 1), \"deadline_ts\": deadline, \"status\": status})\n    def accuracy(lo, hi):\n        selected = [r for r in rs if lo * 86400.0 <= now - float(r.get(\"ts\", now)) < hi * 86400.0]\n        return None if not selected else round(sum(1 for r in selected if r.get(\"correct\")) / len(selected) * 100, 1)\n    recent_accuracy = accuracy(0, 7)\n    previous_accuracy = accuracy(7, 14)\n    trend_change = None if recent_accuracy is None or previous_accuracy is None else round(recent_accuracy - previous_accuracy, 1)\n    dist = {}\n    for m in ms:\n        k = m.get(\"knowledge_id\") or \"未归类\"\n        dist[k] = dist.get(k, 0) + 1\n    mastery = [{\"knowledge_id\": k, \"score\": s} for s, k in sorted(evaluated)]\n    weak_points = [{\"knowledge_id\": k, \"score\": s} for s, k in sorted(evaluated) if s < 60][:5]\n\
+          \    if not evaluated and not ms and not goal_reports:\n        lines.append(\"当前无任何作答/错题记录 →\
           \ 全部知识点“未评估”。先做几道练习或登记错题，我再给你画像。\")\n    else:\n        lines.append(\"\
           已评估知识点：\")\n        for s, k in sorted(evaluated):\n            lines.append(\"\
           \  \" + k + \"：\" + str(s) + \" 分\")\n        lines.append(\"其余 \" + str(len(WL)\
@@ -879,15 +939,18 @@ workflow:
           \ = dist.get(k, 0) + 1\n        if dist:\n            lines.append(\"\\\
           n错题分布（共 \" + str(len(ms)) + \" 条）：\")\n            for k, c in sorted(dist.items(),\
           \ key=lambda x: -x[1]):\n                lines.append(\"  \" + k + \"：\"\
-          \ + str(c) + \" 条\")\n        lines.append(\"\\n总作答 \" + str(len(rs)) +\
-          \ \" 次。建议：针对薄弱点说“出几道练习题”。\")\n    return {\"reply\": \"\\n\".join(lines)}"
+          \ + str(c) + \" 条\")\n        lines.append(\"\")\n    lines.append(\"🎯 学习目标\")\n    if not goal_reports:\n        lines.append(\"  尚未设置。可说：我要在一周内把指针基础学到80分。\")\n    for g in goal_reports:\n        current_text = \"未评估\" if g[\"current_score\"] is None else str(g[\"current_score\"]) + \"分\"\n        gap_text = \"待评估\" if g[\"gap\"] is None else \"差\" + str(g[\"gap\"]) + \"分\"\n        deadline_text = time.strftime(\"%Y-%m-%d\", time.localtime(g[\"deadline_ts\"]))\n        lines.append(\"  \" + g[\"knowledge_id\"] + \"：当前\" + current_text + \" / 目标\" + str(g[\"target_score\"]) + \"分，\" + gap_text + \"，\" + g[\"status\"] + \"（截止\" + deadline_text + \"）\")\n    lines.append(\"\")\n    lines.append(\"📈 近7天趋势\")\n    recent_text = \"暂无记录\" if recent_accuracy is None else str(recent_accuracy) + \"%\"\n    previous_text = \"暂无记录\" if previous_accuracy is None else str(previous_accuracy) + \"%\"\n    change_text = \"暂无可比数据\" if trend_change is None else (\"+\" if trend_change > 0 else \"\") + str(trend_change) + \"个百分点\"\n    lines.append(\"  最近7天正确率：\" + recent_text + \"；此前7天：\" + previous_text + \"；变化：\" + change_text)\n    report = {\"generated_ts\": now, \"storage_scope\": \"conversation\", \"total_attempts\": len(rs), \"correct_attempts\": sum(1 for r in rs if r.get(\"correct\")), \"mastery\": mastery, \"weak_points\": weak_points, \"mistake_distribution\": dist, \"goals\": goal_reports, \"trend\": {\"recent_7d_accuracy\": recent_accuracy, \"previous_7d_accuracy\": previous_accuracy, \"change\": trend_change}}\n    lines.append(\"\\n总作答 \" + str(len(rs)) +\
+          \ \" 次。建议：针对薄弱点说“出几道练习题”。\")\n    return {\"reply\": \"\\n\".join(lines), \"report_json\": json.dumps(report, ensure_ascii=False)}"
         code_language: python3
         outputs:
           reply:
             children: null
             type: string
+          report_json:
+            children: null
+            type: string
         selected: false
-        title: 掌握度报告（实算）
+        title: 学习报告（目标+掌握度实算）
         type: code
         variables:
         - value_selector:
@@ -898,6 +961,10 @@ workflow:
           - conversation
           - mistakes
           variable: mistakes
+        - value_selector:
+          - conversation
+          - learning_goals
+          variable: learning_goals
       id: mastery_report
       position:
         x: 680
@@ -906,7 +973,7 @@ workflow:
     - data:
         answer: '{{#mastery_report.reply#}}'
         selected: false
-        title: 回复·进度
+        title: 回复·学习报告
         type: answer
         variables: []
       id: ans_progress
@@ -1412,5 +1479,148 @@ workflow:
       position:
         x: 980
         y: 1480
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: |-
+            你是 C 语言助教的学习目标解析器。只输出一个 JSON 对象，不要额外文字：
+            {"action":"set 或 view 或 clear","knowledge_id":"知识点编号","target_score":80,"days":7}
+
+            规则：
+            - 设置或修改目标用 set；查看目标用 view；清除目标用 clear。
+            - set 未指明分数时 target_score=80，未指明天数时 days=7；view/clear 的这两个字段填 0。
+            - 清除全部目标时 knowledge_id=""；清除某个目标时填对应知识点编号。
+            - knowledge_id 只能从白名单选，无法确定时填 ""：basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - “指针基础”对应 pointer.basic，“结构体指针”对应 struct.pointer_access，“文件打开模式”对应 file.open_mode。不要编造白名单外的编号。
+        selected: false
+        title: 学习目标解析
+        type: llm
+        vision:
+          enabled: false
+      id: llm_goal_parse
+      position:
+        x: 680
+        y: 1680
+      type: custom
+    - data:
+        code: |-
+          import json, re, time
+          WL = "basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc".split(", ")
+          def main(raw: str, learning_goals: str) -> dict:
+              try:
+                  goals = json.loads(learning_goals or "[]")
+                  if not isinstance(goals, list): goals = []
+              except Exception:
+                  goals = []
+              keep = json.dumps(goals, ensure_ascii=False)
+              m = re.search(r"\{[\s\S]*\}", raw or "")
+              if not m:
+                  return {"reply": "没听懂这个目标。请说：我要在一周内把指针基础学到80分。", "new_goals": keep}
+              try:
+                  d = json.loads(m.group(0))
+              except Exception:
+                  return {"reply": "目标解析失败，请换个说法再试。", "new_goals": keep}
+              action = str(d.get("action", ""))
+              kid = str(d.get("knowledge_id", ""))
+              if action == "view":
+                  if not goals:
+                      return {"reply": "你还没有学习目标。可说：我要在一周内把指针基础学到80分。", "new_goals": keep}
+                  lines = ["🎯 你的学习目标（共 " + str(len(goals)) + " 个）："]
+                  for g in goals:
+                      deadline = time.strftime("%Y-%m-%d", time.localtime(float(g.get("deadline_ts", 0))))
+                      lines.append("- " + str(g.get("knowledge_id")) + "：目标 " + str(g.get("target_score")) + " 分，截止 " + deadline)
+                  lines.append("说“生成学习报告”查看当前差距，或说“清除全部学习目标”重新规划。")
+                  return {"reply": "\n".join(lines), "new_goals": keep}
+              if action == "clear":
+                  if kid and kid not in WL:
+                      return {"reply": "没有识别出要清除的知识点，请换个说法或先查看学习目标。", "new_goals": keep}
+                  if not kid:
+                      return {"reply": "已清除全部学习目标。", "new_goals": "[]"}
+                  new_list = [g for g in goals if g.get("knowledge_id") != kid]
+                  reply = "已清除 " + kid + " 的学习目标。" if len(new_list) < len(goals) else "没有找到 " + kid + " 的学习目标。"
+                  return {"reply": reply, "new_goals": json.dumps(new_list, ensure_ascii=False)}
+              if action != "set" or kid not in WL:
+                  return {"reply": "请给出明确的 C 语言知识点目标，例如：我要在一周内把指针基础学到80分。", "new_goals": keep}
+              try:
+                  target = int(d.get("target_score", 80))
+                  days = int(d.get("days", 7))
+              except Exception:
+                  return {"reply": "目标分数和天数需要是数字，例如80分、7天。", "new_goals": keep}
+              if not 1 <= target <= 100 or not 1 <= days <= 365:
+                  return {"reply": "目标分数请在1–100之间，完成期限请在1–365天之间。", "new_goals": keep}
+              now = time.time()
+              goals = [g for g in goals if g.get("knowledge_id") != kid]
+              goals.append({"knowledge_id": kid, "target_score": target, "deadline_ts": now + days * 86400.0, "created_ts": now})
+              reply = "🎯 已保存学习目标\n知识点：" + kid + "\n目标分数：" + str(target) + "\n完成期限：" + str(days) + " 天（截止 " + time.strftime("%Y-%m-%d", time.localtime(now + days * 86400.0)) + "）\n未完成目标会优先进入针对性练习；说“生成学习报告”可查看差距。"
+              return {"reply": reply, "new_goals": json.dumps(goals, ensure_ascii=False)}
+        code_language: python3
+        outputs:
+          new_goals:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+        selected: false
+        title: 学习目标增删查
+        type: code
+        variables:
+        - value_selector:
+          - llm_goal_parse
+          - text
+          variable: raw
+        - value_selector:
+          - conversation
+          - learning_goals
+          variable: learning_goals
+      id: goal_update
+      position:
+        x: 980
+        y: 1680
+      type: custom
+    - data:
+        items:
+        - input_type: variable
+          operation: over-write
+          value:
+          - goal_update
+          - new_goals
+          variable_selector:
+          - conversation
+          - learning_goals
+        selected: false
+        title: 保存学习目标
+        type: assigner
+        version: '2'
+      id: va_goal
+      position:
+        x: 1280
+        y: 1680
+      type: custom
+    - data:
+        answer: '{{#goal_update.reply#}}'
+        selected: false
+        title: 回复·学习目标
+        type: answer
+        variables: []
+      id: ans_goal
+      position:
+        x: 1580
+        y: 1680
       type: custom
   rag_pipeline_variables: []

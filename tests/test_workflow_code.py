@@ -1,5 +1,6 @@
 import json
 import os
+import time
 import unittest
 
 import yaml
@@ -18,7 +19,7 @@ def node_main(node_id):
 
 class TestWorkflowCode(unittest.TestCase):
     def test_weak_points_have_deterministic_default(self):
-        result = node_main("weak_calc")("[]", "[]")
+        result = node_main("weak_calc")("[]", "[]", "[]")
         self.assertEqual(result["weak_ids"],
                          "pointer.basic,pointer.array_relation,memory.malloc_free")
         self.assertIn("暂无", result["weak_text"])
@@ -85,6 +86,90 @@ class TestWorkflowCode(unittest.TestCase):
             "21", "20", "题", "", "", "[]", "[]")
         self.assertEqual(len(json.loads(result["new_records"])), 1)
         self.assertEqual(len(json.loads(result["new_mistakes"])), 1)
+
+    def test_learning_goal_is_prioritized_for_practice(self):
+        goals = json.dumps([{"knowledge_id": "file.open_mode", "target_score": 80,
+                             "deadline_ts": time.time() + 86400, "created_ts": time.time()}])
+        result = node_main("weak_calc")("[]", "[]", goals)
+        self.assertEqual(result["weak_ids"], "file.open_mode")
+        self.assertIn("优先完成学习目标", result["weak_text"])
+
+    def test_set_learning_goal(self):
+        raw = json.dumps({"action": "set", "knowledge_id": "pointer.basic",
+                          "target_score": 80, "days": 7})
+        result = node_main("goal_update")(raw, "[]")
+        goal = json.loads(result["new_goals"])[0]
+        self.assertEqual(goal["knowledge_id"], "pointer.basic")
+        self.assertEqual(goal["target_score"], 80)
+        self.assertAlmostEqual(goal["deadline_ts"] - goal["created_ts"], 7 * 86400)
+        self.assertIn("已保存学习目标", result["reply"])
+
+    def test_view_and_clear_learning_goal(self):
+        goals = json.dumps([
+            {"knowledge_id": "pointer.basic", "target_score": 80,
+             "deadline_ts": time.time() + 86400, "created_ts": time.time()},
+            {"knowledge_id": "file.open_mode", "target_score": 90,
+             "deadline_ts": time.time() + 86400, "created_ts": time.time()},
+        ])
+        view = node_main("goal_update")(json.dumps({"action": "view"}), goals)
+        self.assertIn("pointer.basic", view["reply"])
+        self.assertIn("file.open_mode", view["reply"])
+        cleared = node_main("goal_update")(json.dumps(
+            {"action": "clear", "knowledge_id": "pointer.basic"}), goals)
+        remaining = json.loads(cleared["new_goals"])
+        self.assertEqual([g["knowledge_id"] for g in remaining], ["file.open_mode"])
+        cleared_all = node_main("goal_update")(json.dumps(
+            {"action": "clear", "knowledge_id": ""}), goals)
+        self.assertEqual(json.loads(cleared_all["new_goals"]), [])
+
+    def test_goal_rejects_invalid_input(self):
+        unknown = node_main("goal_update")(json.dumps(
+            {"action": "set", "knowledge_id": "not.exists", "target_score": 80, "days": 7}), "[]")
+        self.assertEqual(json.loads(unknown["new_goals"]), [])
+        invalid_score = node_main("goal_update")(json.dumps(
+            {"action": "set", "knowledge_id": "pointer.basic", "target_score": 101, "days": 7}), "[]")
+        self.assertEqual(json.loads(invalid_score["new_goals"]), [])
+        self.assertIn("1–100", invalid_score["reply"])
+
+    def test_learning_report_has_goal_gap_and_trend(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": True, "ts": now - 86400},
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now - 86400},
+            {"knowledge_id": "array.basic", "correct": True, "ts": now - 10 * 86400},
+        ])
+        goals = json.dumps([{"knowledge_id": "pointer.basic", "target_score": 80,
+                             "deadline_ts": now + 3 * 86400, "created_ts": now}])
+        result = node_main("mastery_report")(records, "[]", goals)
+        report = json.loads(result["report_json"])
+        self.assertEqual(report["goals"][0]["current_score"], 50.0)
+        self.assertEqual(report["goals"][0]["gap"], 30.0)
+        self.assertEqual(report["goals"][0]["status"], "进行中")
+        self.assertEqual(report["trend"]["recent_7d_accuracy"], 50.0)
+        self.assertEqual(report["trend"]["previous_7d_accuracy"], 100.0)
+        self.assertEqual(report["trend"]["change"], -50.0)
+        self.assertIn("🎯 学习目标", result["reply"])
+        self.assertIn("📈 近7天趋势", result["reply"])
+
+    def test_empty_learning_report_is_structured(self):
+        result = node_main("mastery_report")("[]", "[]", "[]")
+        report = json.loads(result["report_json"])
+        self.assertEqual(report["total_attempts"], 0)
+        self.assertEqual(report["mastery"], [])
+        self.assertEqual(report["goals"], [])
+        self.assertIn("未评估", result["reply"])
+
+    def test_learning_goal_graph_and_report_contract(self):
+        graph = APP["workflow"]["graph"]
+        node_ids = {n["id"] for n in graph["nodes"]}
+        self.assertTrue({"llm_goal_parse", "goal_update", "va_goal", "ans_goal"} <= node_ids)
+        edge_pairs = {(e["source"], e["target"]) for e in graph["edges"]}
+        self.assertIn(("intent", "llm_goal_parse"), edge_pairs)
+        self.assertIn(("goal_update", "va_goal"), edge_pairs)
+        variables = {v["name"] for v in APP["workflow"]["conversation_variables"]}
+        self.assertIn("learning_goals", variables)
+        report_node = next(n for n in graph["nodes"] if n["id"] == "mastery_report")
+        self.assertIn("report_json", report_node["data"]["outputs"])
 
 
 if __name__ == "__main__":
