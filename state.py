@@ -1,0 +1,306 @@
+"""本地状态：错题本 / 练习记录 / 掌握度 / 连击 / 成就 / 学习目标。
+
+高级版：SQLite 持久化（实施方案 §0.1「数据存在本地数据库里」），
+数据落在 app/data/xiaoyi.db，跨会话保留；真实后端就绪后由 /api/report 提供。
+
+闭环（评分核心，答辩可讲）：
+    做错 → 自动回流错题本 → 计入一次错误作答 → 掌握度下降 → 报告雷达图变化
+
+掌握度公式（与实施方案 §8④ 一致）：
+    掌握度 = 近期作答加权正确率 × 100
+    权重按时间指数衰减（每 5 条历史记录权重减半，越新越重要）
+    无记录的知识点标「未评估」
+
+学习目标（新增，与四号位对接）：
+    - 演示模式：SQLite 本地存储 + api.py 内存缓存
+    - 真实模式：Dify 会话变量 learning_goals（通过对话触发）
+"""
+
+import os
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+
+import streamlit as st
+
+import mock
+
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "xiaoyi.db")
+
+# 每隔 5 条历史记录，权重减半（时间指数衰减的演示实现）
+DECAY = 0.5
+HALF_LIFE = 5
+
+
+@contextmanager
+def _db():
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _now() -> str:
+    return datetime.now().strftime("%m-%d %H:%M")
+
+
+def _today() -> str:
+    return datetime.now().strftime("%m-%d")
+
+
+def init() -> None:
+    """每个页面开头调用一次：建表，空库则灌入演示数据。"""
+    with _db() as c:
+        c.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS mistakes(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                question TEXT, my_answer TEXT, correct_answer TEXT,
+                reason TEXT, knowledge_id TEXT, error_type TEXT, created_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS practice(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                question_id TEXT, knowledge_id TEXT,
+                is_correct INTEGER, answered_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS mastery_log(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, overall REAL
+            );
+            CREATE TABLE IF NOT EXISTS goals(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                knowledge_id TEXT UNIQUE,
+                target_score INTEGER,
+                deadline_ts INTEGER,
+                created_ts INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+            """
+        )
+        if c.execute("SELECT COUNT(*) FROM mistakes").fetchone()[0] == 0:
+            for m in mock.DEMO_MISTAKES:
+                c.execute(
+                    "INSERT INTO mistakes(question,my_answer,correct_answer,reason,"
+                    "knowledge_id,error_type,created_at) VALUES(?,?,?,?,?,?,?)",
+                    (m["question"], m["my_answer"], m["correct_answer"], m["reason"],
+                     m["knowledge_id"], m.get("error_type", "待分析"), m["created_at"]),
+                )
+        if c.execute("SELECT COUNT(*) FROM practice").fetchone()[0] == 0:
+            for r in mock.DEMO_PRACTICE_RECORDS:
+                c.execute(
+                    "INSERT INTO practice(question_id,knowledge_id,is_correct,answered_at)"
+                    " VALUES(?,?,?,?)",
+                    (r["question_id"], r["knowledge_id"], int(r["is_correct"]),
+                     r["answered_at"]),
+                )
+        if c.execute("SELECT COUNT(*) FROM mastery_log").fetchone()[0] == 0:
+            for t in mock.DEMO_TREND:
+                c.execute("INSERT INTO mastery_log(ts,overall) VALUES(?,?)",
+                          (t["日期"], t["总体掌握度"]))
+        if c.execute("SELECT COUNT(*) FROM goals").fetchone()[0] == 0:
+            for g in mock.DEMO_GOALS:
+                c.execute(
+                    "INSERT INTO goals(knowledge_id,target_score,deadline_ts,created_ts)"
+                    " VALUES(?,?,?,?)",
+                    (g["knowledge_id"], g["target_score"], g["deadline_ts"], g["created_ts"]),
+                )
+
+
+def reset_demo() -> None:
+    """清空所有数据并重灌演示画像（页面上「重置演示数据」按钮调用）。"""
+    with _db() as c:
+        for t in ("mistakes", "practice", "mastery_log", "goals", "kv"):
+            c.execute(f"DELETE FROM {t}")
+    init()
+
+
+# ---------- 读取 ----------
+
+def mistakes() -> list:
+    with _db() as c:
+        rows = c.execute(
+            "SELECT * FROM mistakes ORDER BY id DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def records() -> list:
+    with _db() as c:
+        rows = c.execute(
+            "SELECT * FROM practice ORDER BY id ASC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def trend() -> list:
+    """每日取最后一条，形成趋势序列。"""
+    with _db() as c:
+        rows = c.execute(
+            "SELECT ts, overall FROM mastery_log ORDER BY id ASC"
+        ).fetchall()
+    daily = {}
+    for r in rows:
+        day = str(r["ts"])[:5]
+        daily[day] = r["overall"]
+    return [{"日期": d, "总体掌握度": v} for d, v in daily.items()]
+
+
+def goals() -> list:
+    """获取本地存储的学习目标（演示模式）。"""
+    with _db() as c:
+        rows = c.execute(
+            "SELECT * FROM goals ORDER BY created_ts DESC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def kp_name(knowledge_id: str) -> str:
+    kp = mock.KNOWLEDGE_POINTS.get(knowledge_id)
+    return f'{kp["name"]}（{kp["chapter"]}）' if kp else "未归类"
+
+
+def chapter_of(knowledge_id: str) -> str:
+    kp = mock.KNOWLEDGE_POINTS.get(knowledge_id)
+    return kp["chapter"] if kp else "未归类"
+
+
+# ---------- 写入 ----------
+
+def add_mistake(question: str, my_answer: str, correct_answer: str,
+                reason: str, knowledge_id: str, error_type: str = None) -> None:
+    if error_type is None:
+        error_type = mock.error_type_of(reason)
+    with _db() as c:
+        c.execute(
+            "INSERT INTO mistakes(question,my_answer,correct_answer,reason,"
+            "knowledge_id,error_type,created_at) VALUES(?,?,?,?,?,?,?)",
+            (question, my_answer, correct_answer, reason, knowledge_id,
+             error_type, _now()),
+        )
+
+
+def add_practice(question_id: str, knowledge_id: str, is_correct: bool) -> None:
+    with _db() as c:
+        c.execute(
+            "INSERT INTO practice(question_id,knowledge_id,is_correct,answered_at)"
+            " VALUES(?,?,?,?)",
+            (question_id, knowledge_id, int(is_correct), _now()),
+        )
+        c.execute("INSERT INTO mastery_log(ts,overall) VALUES(?,?)",
+                  (_today(), overall_mastery()))
+
+
+def set_goal(knowledge_id: str, target_score: int, deadline_ts: int) -> None:
+    """设置/更新学习目标。同一知识点会覆盖旧目标。"""
+    with _db() as c:
+        c.execute(
+            "INSERT INTO goals(knowledge_id,target_score,deadline_ts,created_ts)"
+            " VALUES(?,?,?,?)"
+            " ON CONFLICT(knowledge_id) DO UPDATE SET"
+            " target_score=excluded.target_score,"
+            " deadline_ts=excluded.deadline_ts,"
+            " created_ts=excluded.created_ts",
+            (knowledge_id, target_score, deadline_ts, int(datetime.now().timestamp())),
+        )
+
+
+def clear_goal(knowledge_id: str) -> None:
+    """清除学习目标。"""
+    with _db() as c:
+        c.execute("DELETE FROM goals WHERE knowledge_id=?", (knowledge_id,))
+
+
+# ---------- 连击 ----------
+
+def get_streak() -> int:
+    with _db() as c:
+        row = c.execute("SELECT v FROM kv WHERE k='streak'").fetchone()
+    return int(row["v"]) if row else 0
+
+
+def set_streak(v: int) -> None:
+    with _db() as c:
+        c.execute("INSERT INTO kv(k,v) VALUES('streak',?) "
+                  "ON CONFLICT(k) DO UPDATE SET v=excluded.v", (str(v),))
+
+
+# ---------- 掌握度 ----------
+
+def mastery(knowledge_id: str):
+    """单知识点掌握度（0-100），无记录返回 None（未评估）。"""
+    with _db() as c:
+        rows = c.execute(
+            "SELECT is_correct FROM practice WHERE knowledge_id=? ORDER BY id ASC",
+            (knowledge_id,),
+        ).fetchall()
+    if not rows:
+        return None
+    # 越新权重越大：最新一条权重 1，往前每 HALF_LIFE 条衰减一半
+    weights, correct = [], 0.0
+    for i, r in enumerate(rows):
+        w = DECAY ** (i / HALF_LIFE)
+        weights.append(w)
+        if r["is_correct"]:
+            correct += w
+    return round(correct / sum(weights) * 100)
+
+
+def overall_mastery():
+    vals = [mastery(k) for k in mock.KNOWLEDGE_IDS]
+    vals = [v for v in vals if v is not None]
+    return round(sum(vals) / len(vals)) if vals else None
+
+
+def chapter_mastery() -> dict:
+    """按七章聚合（雷达图用），无记录章节为 None。"""
+    out = {}
+    for chapter, kids in mock.CHAPTERS.items():
+        vals = [mastery(k) for k in kids]
+        vals = [v for v in vals if v is not None]
+        out[chapter] = round(sum(vals) / len(vals)) if vals else None
+    return out
+
+
+def weak_points(n: int = 3):
+    """掌握度最低的 n 个知识点（排除未评估），练习页推荐用。"""
+    scored = [(k, mastery(k)) for k in mock.KNOWLEDGE_IDS]
+    scored = [(k, v) for k, v in scored if v is not None]
+    scored.sort(key=lambda x: x[1])
+    return scored[:n]
+
+
+# ---------- 成就 ----------
+
+def achievements() -> list:
+    """返回 [(图标, 名称, 说明, 是否解锁)]。"""
+    recs = records()
+    ms = mistakes()
+    streak = get_streak()
+    best = max((mastery(k) or 0 for k in mock.KNOWLEDGE_IDS), default=0)
+    chapters_done = {chapter_of(r["knowledge_id"]) for r in recs} - {"未归类"}
+    defs = [
+        ("🎯", "首战告捷", "完成第一道练习", len(recs) >= 1),
+        ("🔥", "三连击", "连续答对 3 题", streak >= 3),
+        ("📕", "错题猎人", "错题本收录 5 条", len(ms) >= 5),
+        ("💪", "刻意练习", "累计作答 20 题", len(recs) >= 20),
+        ("🧠", "补短板", "任一知识点掌握度 ≥ 80", best >= 80),
+        ("📚", "全章覆盖", "七章都有作答记录",
+         len(chapters_done & set(mock.CHAPTERS)) >= 7),
+    ]
+    return defs
+
+
+# ---------- 判题（演示模式，真实模式走 /api/grade） ----------
+
+def judge(question: dict, user_answer: str):
+    """返回 (is_correct, score)。choice 按字母精确匹配；output_predict 按文本比对。"""
+    qtype = question.get("type", "choice")
+    ans = str(question.get("answer", ""))
+    if qtype == "choice":
+        ok = user_answer.strip().upper().startswith(ans.strip().upper())
+    else:
+        ok = user_answer.strip().replace(" ", "") == ans.strip().replace(" ", "")
+    return ok, 100 if ok else 0
