@@ -1,0 +1,1624 @@
+app:
+  description: 单智能体编排：知识问答RAG/错题/目标导向练习/判题/学习目标/学习报告。目标与作答、错题和掌握度共享会话数据，供五号位报告界面复用。
+  icon: 🧑‍🏫
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  mode: advanced-chat
+  name: C语言学习辅导AI助教
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: package
+  value:
+    plugin_unique_identifier: langgenius/tongyi:0.2.27@d9409c7d4e1ab9358330ee1c9897c29060f739657ec11e4aaab92f4265b376b6
+    version: null
+kind: app
+site:
+  chat_color_theme: null
+  chat_color_theme_inverted: false
+  copyright: null
+  custom_disclaimer: ''
+  default_language: zh-Hans
+  description: null
+  icon: 🧑‍🏫
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  input_placeholder: null
+  privacy_policy: null
+  show_workflow_steps: true
+  title: C语言学习辅导AI助教
+  use_icon_as_answer_icon: false
+version: 0.7.0
+workflow:
+  conversation_variables:
+  - description: 练习作答记录JSON：knowledge_id/correct/ts
+    id: b99933df-cc04-419e-ab08-c1c485eb4f8b
+    name: records
+    selector:
+    - conversation
+    - records
+    value: '[]'
+    value_type: string
+  - description: 已确认错题JSON
+    id: 2a658eb0-d799-4731-abe6-15ac435f0afe
+    name: mistakes
+    selector:
+    - conversation
+    - mistakes
+    value: '[]'
+    value_type: string
+  - description: 待确认错题JSON
+    id: c66cdd49-3716-4cac-92f3-19dfc71e8db8
+    name: pending_mistake
+    selector:
+    - conversation
+    - pending_mistake
+    value: ''
+    value_type: string
+  - description: 最近一次生成的练习题JSON（含答案）
+    id: d7ea66f8-ad77-480c-9ad1-e4cf724dc9d2
+    name: last_practice
+    selector:
+    - conversation
+    - last_practice
+    value: '[]'
+    value_type: string
+  - description: 学习目标JSON数组：knowledge_id/target_score/deadline_ts/created_ts
+    id: 7f88ab5f-00db-4938-a771-e54dd7abfa8d
+    name: learning_goals
+    selector:
+    - conversation
+    - learning_goals
+    value: '[]'
+    value_type: string
+  environment_variables: []
+  features:
+    file_upload: {}
+    opening_statement: '你好！我是 C 语言学习辅导 AI 助教 🧑‍🏫 我可以：
+
+      1️⃣ 解答 C 语言知识点（带代码示例和引用）
+
+      2️⃣ 帮你登记错题并自动归类（回复“确认”保存），随时说“查错题本”回顾
+
+      3️⃣ 按薄弱点出针对性练习题
+
+      4️⃣ 判题：回复选项或输出，代码题进 gcc 沙箱实测
+
+      5️⃣ 学习报告：掌握度、目标差距、7日趋势与错题分布
+
+      6️⃣ 学习目标：设置、查看或清除知识点目标，未完成目标优先练习
+
+      试试问我：“指针和数组名有什么区别？”或“我要在一周内把指针基础学到80分”'
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - 指针和数组名有什么区别？
+    - 帮我记录一道数组越界的错题
+    - 我指针学得不好，出几道练习题
+    - 我的学习报告怎么样？
+    - 我要在一周内把指针基础学到80分
+    - 查看我的学习目标
+    - 查错题本
+    suggested_questions_after_answer:
+      enabled: true
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: start-intent
+      source: start
+      sourceHandle: source
+      target: intent
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-kb-1
+      source: intent
+      sourceHandle: '1'
+      target: kb
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: kb-llm_qa
+      source: kb
+      sourceHandle: source
+      target: llm_qa
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_qa-ans_qa
+      source: llm_qa
+      sourceHandle: source
+      target: ans_qa
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-llm_extract-2
+      source: intent
+      sourceHandle: '2'
+      target: llm_extract
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_extract-validate
+      source: llm_extract
+      sourceHandle: source
+      target: validate
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: validate-va_pending
+      source: validate
+      sourceHandle: source
+      target: va_pending
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: va_pending-ans_mistake
+      source: va_pending
+      sourceHandle: source
+      target: ans_mistake
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-weak_calc-3
+      source: intent
+      sourceHandle: '3'
+      target: weak_calc
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: weak_calc-llm_gen
+      source: weak_calc
+      sourceHandle: source
+      target: llm_gen
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_gen-gen_check
+      source: llm_gen
+      sourceHandle: source
+      target: gen_check
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: gen_check-va_practice
+      source: gen_check
+      sourceHandle: source
+      target: va_practice
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: va_practice-ans_practice
+      source: va_practice
+      sourceHandle: source
+      target: ans_practice
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-mastery_report-4
+      source: intent
+      sourceHandle: '4'
+      target: mastery_report
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: mastery_report-ans_progress
+      source: mastery_report
+      sourceHandle: source
+      target: ans_progress
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-llm_grade_parse-5
+      source: intent
+      sourceHandle: '5'
+      target: llm_grade_parse
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_grade_parse-grade_prep
+      source: llm_grade_parse
+      sourceHandle: source
+      target: grade_prep
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: grade_prep-http_grade
+      source: grade_prep
+      sourceHandle: source
+      target: http_grade
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: http_grade-grade_result
+      source: http_grade
+      sourceHandle: source
+      target: grade_result
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: grade_result-va_grade
+      source: grade_result
+      sourceHandle: source
+      target: va_grade
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: va_grade-ans_grade
+      source: va_grade
+      sourceHandle: source
+      target: ans_grade
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-confirm_commit-6
+      source: intent
+      sourceHandle: '6'
+      target: confirm_commit
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: confirm_commit-va_confirm
+      source: confirm_commit
+      sourceHandle: source
+      target: va_confirm
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: va_confirm-ans_confirmed
+      source: va_confirm
+      sourceHandle: source
+      target: ans_confirmed
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-ans_refuse-7
+      source: intent
+      sourceHandle: '7'
+      target: ans_refuse
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-mistake_list-8
+      source: intent
+      sourceHandle: '8'
+      target: mistake_list
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: mistake_list-ans_mistakes
+      source: mistake_list
+      sourceHandle: source
+      target: ans_mistakes
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: intent-llm_goal_parse-9
+      source: intent
+      sourceHandle: '9'
+      target: llm_goal_parse
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: llm_goal_parse-goal_update
+      source: llm_goal_parse
+      sourceHandle: source
+      target: goal_update
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: goal_update-va_goal
+      source: goal_update
+      sourceHandle: source
+      target: va_goal
+      targetHandle: target
+      type: custom
+    - data:
+        isInIteration: false
+        sourceType: custom
+        targetType: custom
+      id: va_goal-ans_goal
+      source: va_goal
+      sourceHandle: source
+      target: ans_goal
+      targetHandle: target
+      type: custom
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables: []
+      id: start
+      position:
+        x: 80
+        y: 600
+      type: custom
+    - data:
+        classes:
+        - id: '1'
+          name: 知识问答
+        - id: '2'
+          name: 错题录入
+        - id: '3'
+          name: 练习生成
+        - id: '4'
+          name: 学习报告
+        - id: '5'
+          name: 作答判题
+        - id: '6'
+          name: 确认录入
+        - id: '7'
+          name: 超范围
+        - id: '8'
+          name: 错题查询
+        - id: '9'
+          name: 学习目标
+        instruction: '你是 C 语言学习助教的意图路由器。把学生最新消息归入且仅归入一类：
+
+          1 知识问答：问 C 语言概念、语法、代码解释、区别对比。
+
+          2 错题录入：报告自己做错的题，希望记录/整理错题。典型说法："我写错了""记一下这道题""这题我不会，帮我记下来""帮我记录错题"。
+
+          3 练习生成：要练习题、出题、针对性训练。
+
+          4 学习报告：问掌握度、薄弱点、学习进度、学习报告、画像、错题数量统计或目标完成情况。
+
+          5 作答判题：回答练习题（选项字母、程序输出、提交代码），或要求判题/批改/检查答案。
+
+          6 确认录入：对错题确认卡片回复确认/保存/是的/好，或取消/放弃。
+
+          7 超范围：与 C 语言学习无关（闲聊、其他学科、写诗等）。
+
+          8 错题查询：查看已记录的错题内容。典型说法："查错题本""我上次错了哪题""看看我的错题""错题列表"。
+
+          9 学习目标：设置、修改、查看或清除学习目标。典型说法："我要一周内把指针基础学到80分""查看我的目标""取消文件操作目标"。
+
+          规则：短回复如"B""2""确认"必须结合上下文判断（上下文在出题→5，在错题卡片→6）；含"错题"时：要记录→2，要查看内容→8，问统计/掌握度→4；含"目标"时：设置/修改/查看/清除目标→9，问目标完成情况或学习报告→4；模糊时优先
+          1。'
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: true
+            size: 10
+        model:
+          completion_params:
+            temperature: 0
+          mode: chat
+          name: qwen-flash
+          provider: langgenius/tongyi/tongyi
+        query_variable_selector:
+        - sys
+        - query
+        selected: false
+        title: 意图识别（编排器）
+        type: question-classifier
+        vision:
+          enabled: false
+      id: intent
+      position:
+        x: 360
+        y: 600
+      type: custom
+    - data:
+        dataset_ids:
+        - ms98QnrK2sQ9lBP2cfsisox0e5S27mw0cik3gPtcWqtY4c7ftAIKl1rnS4LioOm+
+        multiple_retrieval_config:
+          reranking_model:
+            reranking_model_name: ''
+            reranking_provider_name: ''
+          score_threshold: null
+          top_k: 3
+        query_variable_selector:
+        - sys
+        - query
+        retrieval_mode: multiple
+        selected: false
+        title: 知识点检索（RAG）
+        type: knowledge-retrieval
+      id: kb
+      position:
+        x: 680
+        y: 80
+      type: custom
+    - data:
+        context:
+          enabled: true
+          variable_selector:
+          - kb
+          - result
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: true
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.5
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言学习辅导 AI 助教，只服务 C 语言学习。
+
+            要求：
+
+            1. 依据参考资料回答；资料不足时可补充可靠的 C 语言知识，不得编造。
+
+            2. 结构：先给结论 → 解释 → 可运行的 C 代码示例（```c 代码块）→ 易错点提醒。
+
+            3. 回答末尾另起一行标注引用的知识点编号，只能使用参考资料中出现的编号，格式：引用：pointer.basic, array.out_of_bounds。
+
+            4. 若问题与 C 语言无关，礼貌拒绝并引导回 C 语言话题。
+
+            5. 语言友好简洁，面向零基础新手。'
+        selected: false
+        title: 知识问答 Prompt
+        type: llm
+        vision:
+          enabled: false
+      id: llm_qa
+      position:
+        x: 980
+        y: 80
+      type: custom
+    - data:
+        answer: '{{#llm_qa.text#}}'
+        selected: false
+        title: 回复·问答
+        type: answer
+        variables: []
+      id: ans_qa
+      position:
+        x: 1280
+        y: 80
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.2
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言助教的错题登记工具。从学生描述中提取结构化信息，只输出一个 JSON 对象，不要任何额外文字或 markdown：
+
+            {"question":"题干","my_answer":"学生的答案或 未提供","correct_answer":"正确答案","correct_answer_from_ai":false,"reason":"错误原因分析","knowledge_id":"知识点编号"}
+
+            规则：
+
+            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
+            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
+            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
+            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
+            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
+            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
+            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
+            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
+            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+
+            - 不得编造学生的答案；学生没有明确提供自己的答案时，my_answer 填 "未提供"，不得把 AI 推测内容写成学生答案。
+
+            - 学生提供了正确答案时，沿用学生内容并设 correct_answer_from_ai=false；学生未提供时，你应根据知识点给出可靠的参考答案并设 correct_answer_from_ai=true，不要仅因此留空。确实无法可靠给出时 correct_answer 置 ""，并在 reason 中说明需要人工核对。
+
+            - 若学生只描述了错误现象（如“if 后面多写了分号”），请据此整理成完整题干（如“if 语句后误加分号会怎样”），不要直接置空；只整理题干，不虚构学生未提供的代码、选项或输出。
+
+            - 无法归入白名单时 knowledge_id 置 ""。
+
+            - 归类提示：下标越界/最大下标/访问a[n]→array.out_of_bounds；scanf/printf格式符或漏&→basics.format_io；整数相除截断→basics.integer_division；=与==混淆、if 后误加分号→control.if_else；宏展开副作用→preprocessor.macro；结构体指针访问成员→struct.pointer_access；malloc/free配对→stdlib.dynamic_memory；野指针/释放后访问→pointer.dangling。
+
+            简述错误现象的输出示例：
+            {"question":"if 语句后误加分号会怎样？","my_answer":"未提供","correct_answer":"if 条件后的分号会形成空语句，后续语句可能不再受条件控制。","correct_answer_from_ai":true,"reason":"学生只描述了错误现象，题干与参考答案由 AI 整理。","knowledge_id":"control.if_else"}'
+        selected: false
+        title: 错题抽取 Prompt
+        type: llm
+        vision:
+          enabled: false
+      id: llm_extract
+      position:
+        x: 680
+        y: 280
+      type: custom
+    - data:
+        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
+          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
+          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
+          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
+          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
+          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
+          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
+          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
+          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+          .split(\", \")\nCN = {\"question\": \"题目\", \"my_answer\": \"你的答案\", \"\
+          correct_answer\": \"正确答案\"}\ndef main(raw: str) -> dict:\n    fail = \"\
+          没能整理出错题信息。请描述具体错误现象或补充题目；你的答案可填“未提供”，正确答案可由我给出 AI 参考。\"\n    m = re.search(r\"\
+          \\{[\\s\\S]*\\}\", raw or \"\")\n    if not m:\n        return {\"reply\"\
+          : fail, \"valid\": \"false\", \"mistake\": \"\", \"pending\": \"\"}\n  \
+          \  try:\n        d = json.loads(m.group(0))\n    except Exception:\n   \
+          \     return {\"reply\": fail, \"valid\": \"false\", \"mistake\": \"\",\
+          \ \"pending\": \"\"}\n    for f in [\"question\", \"my_answer\", \"correct_answer\"\
+          , \"reason\", \"knowledge_id\"]:\n        d.setdefault(f, \"\")\n    ai_ref = d.pop(\"correct_answer_from_ai\", False)\n    ai_ref = ai_ref is True or str(ai_ref).lower() == \"true\"\n    if not str(d[\"my_answer\"]).strip():\n        d[\"my_answer\"] = \"未提供\"\n    d[\"correct_answer\"] = str(d[\"correct_answer\"]).strip()\n    if ai_ref and d[\"correct_answer\"] and \"（AI 参考，请核对）\" not in d[\"correct_answer\"]:\n        d[\"correct_answer\"] += \"（AI 参考，请核对）\"\n    missing\
+          \ = [f for f in [\"question\", \"correct_answer\"] if not\
+          \ str(d.get(f, \"\")).strip()]\n    if d.get(\"knowledge_id\") not in WL:\n\
+          \        d[\"knowledge_id\"] = \"\"\n    if missing:\n        ask = \"、\"\
+          .join(CN[f] for f in missing)\n        known = \"\\n\".join(CN[f] + \"：\"\
+          \ + str(d[f]) for f in CN if str(d.get(f, \"\")).strip())\n        reply\
+          \ = \"信息不全（缺：\" + ask + \"）。请补充后我再帮你记录。\"\n        if known:\n         \
+          \   reply += \"\\n已收到：\\n\" + known\n        return {\"reply\": reply, \"\
+          valid\": \"false\", \"mistake\": json.dumps(d, ensure_ascii=False), \"pending\"\
+          : \"\"}\n    card = \"✅ 错题确认卡片\\n题目：\" + d[\"question\"] + \"\\n我的答案：\"\
+          \ + d[\"my_answer\"] + \"\\n正确答案：\" + d[\"correct_answer\"] + \"\\n错误原因：\"\
+          \ + d[\"reason\"] + \"\\n知识点：\" + (d[\"knowledge_id\"] or \"未归类\") + \"\\\
+          n\\n回复“确认”保存到错题本（并计入掌握度），回复“取消”放弃。\"\n    return {\"reply\": card, \"valid\"\
+          : \"true\", \"mistake\": json.dumps(d, ensure_ascii=False), \"pending\"\
+          : json.dumps(d, ensure_ascii=False)}"
+        code_language: python3
+        outputs:
+          mistake:
+            children: null
+            type: string
+          pending:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+          valid:
+            children: null
+            type: string
+        selected: false
+        title: 校验与归类（白名单）
+        type: code
+        variables:
+        - value_selector:
+          - llm_extract
+          - text
+          variable: raw
+      id: validate
+      position:
+        x: 980
+        y: 280
+      type: custom
+    - data:
+        items:
+        - input_type: variable
+          operation: over-write
+          value:
+          - validate
+          - pending
+          variable_selector:
+          - conversation
+          - pending_mistake
+        selected: false
+        title: 暂存待确认错题
+        type: assigner
+        version: '2'
+      id: va_pending
+      position:
+        x: 1280
+        y: 280
+      type: custom
+    - data:
+        answer: '{{#validate.reply#}}'
+        selected: false
+        title: 回复·错题确认
+        type: answer
+        variables: []
+      id: ans_mistake
+      position:
+        x: 1580
+        y: 280
+      type: custom
+    - data:
+        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
+          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
+          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
+          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
+          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
+          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
+          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
+          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
+          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+          .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
+          \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
+          \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
+          \ []\n    now = time.time()\n    def score(kid):\n        num = den = 0.0\n\
+          \        for r in rs:\n            if r.get(\"knowledge_id\") != kid: continue\n\
+          \            w = 0.5 ** (max(0.0, (now - float(r.get(\"ts\", now))) / 86400.0)\
+          \ / 7.0)\n            den += w\n            if r.get(\"correct\"): num +=\
+          \ w\n        return None if den == 0 else round(num / den * 100, 1)\n  \
+          \  gs = json.loads(learning_goals or \"[]\")\n    active_goals = [g.get(\"knowledge_id\") for g in gs if g.get(\"knowledge_id\") in WL and (score(g[\"knowledge_id\"]) is None or score(g[\"knowledge_id\"]) < float(g.get(\"target_score\", 80)))]\n    def errcount(kid):\n        return sum(1 for r in rs if r.get(\"knowledge_id\") == kid and not r.get(\"correct\"))\n    if not any(isinstance(r, dict) and r.get(\"knowledge_id\") in WL for r in rs):\n        weak = active_goals[:3] if active_goals else [\"pointer.basic\", \"pointer.array_relation\", \"memory.malloc_free\"]\n        if active_goals:\n            return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"优先完成学习目标：\" + \"、\".join(weak)}\n        return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"暂无有效作答记录，默认从指针基础、数组关系与动态内存开始摸底\"}\n    ranked = []\n    for kid in WL:\n        s = score(kid)\n\
+          \        ranked.append((0 if kid in active_goals else 1, s is None, s if s is not None else 0.0, -errcount(kid),\
+          \ kid))\n    ranked.sort()\n    weak = [x[4] for x in ranked[:3]]\n    parts\
+          \ = [(\"目标·\" if k in active_goals else \"\") + k + (\"(未评估)\" if score(k) is None else \"(\" + str(score(k)) + \"\
+          分)\") for k in weak]\n    return {\"weak_ids\": \",\".join(weak), \"weak_text\"\
+          : \"、\".join(parts) if parts else \"暂无记录，均匀覆盖各章\"}"
+        code_language: python3
+        outputs:
+          weak_ids:
+            children: null
+            type: string
+          weak_text:
+            children: null
+            type: string
+        selected: false
+        title: 薄弱点计算
+        type: code
+        variables:
+        - value_selector:
+          - conversation
+          - records
+          variable: records
+        - value_selector:
+          - conversation
+          - mistakes
+          variable: mistakes
+        - value_selector:
+          - conversation
+          - learning_goals
+          variable: learning_goals
+      id: weak_calc
+      position:
+        x: 680
+        y: 480
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0.4
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言助教的出题工具。根据学生消息中提到的薄弱知识点生成 3 道针对性练习题；未指明时默认针对指针与内存。只输出 JSON
+            数组，不要额外文字：
+
+            [{"knowledge_id":"...","type":"choice 或 output_predict","stem":"题干","code":"output_predict 填完整可运行 C 代码，choice 填为空字符串","options":["A.
+            ...","B. ...","C. ...","D. ..."],"answer":"...","explanation":"解析","difficulty":1}]
+
+            规则：
+
+            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
+            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
+            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
+            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
+            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
+            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
+            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
+            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
+            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+
+            - choice 题必须 4 个选项，answer 为 A/B/C/D 之一，code 为空字符串；output_predict 题给出完整可运行代码问输出，code 字段单独保存完整 C 代码，options 为空数组，answer 为预期输出文本。
+
+            - 输出前逐题自检答案正确性（在心里编译运行）。
+
+            - difficulty 取 1-3，围绕高频易错点：数组越界、=与==、scanf忘&、整数除法截断、野指针、malloc忘free。
+
+            - 优先围绕薄弱知识点出题：{{#weak_calc.weak_text#}}；学生明确指定章节/知识点时以学生要求为准。'
+        selected: false
+        title: 针对性出题 Prompt
+        type: llm
+        vision:
+          enabled: false
+      id: llm_gen
+      position:
+        x: 980
+        y: 480
+      type: custom
+    - data:
+        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\".split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s,\
+          \ str) or BS + \"n\" not in s:\n        return s\n    out = []\n    q =\
+          \ None\n    i = 0\n    while i < len(s):\n        c = s[i]\n        if q:\n\
+          \            out.append(c)\n            if c == BS and i + 1 < len(s):\n\
+          \                out.append(s[i + 1])\n                i += 2\n        \
+          \        continue\n            if c == q:\n                q = None\n  \
+          \          i += 1\n            continue\n        if c == chr(34) or c ==\
+          \ chr(39):\n            q = c\n            out.append(c)\n            i\
+          \ += 1\n            continue\n        if s.startswith(BS + \"n\", i):\n\
+          \            out.append(chr(10))\n            i += 2\n            continue\n\
+          \        if s.startswith(BS + \"t\", i):\n            out.append(chr(9))\n\
+          \            i += 2\n            continue\n        out.append(c)\n     \
+          \   i += 1\n    return \"\".join(out)\ndef main(raw: str) -> dict:\n   \
+          \ m = re.search(r\"\\[[\\s\\S]*\\]\", raw or \"\")\n    if not m:\n    \
+          \    return {\"reply\": \"出题失败，已降级：请稍后重试或换个知识点要求。\", \"count\": \"0\", \"\
+          bank\": \"[]\"}\n    try:\n        qs = json.loads(m.group(0))\n    except\
+          \ Exception:\n        return {\"reply\": \"题目格式校验失败，已降级：请稍后重试。\", \"count\"\
+          : \"0\", \"bank\": \"[]\"}\n    ok = []\n    for q in qs:\n        if not\
+          \ isinstance(q, dict): continue\n        qtype = q.get(\"type\")\n        if qtype not in (\"choice\", \"output_predict\"): continue\n        if q.get(\"knowledge_id\") not in WL: continue\n        if not isinstance(q.get(\"stem\"), str) or not q[\"stem\"].strip(): continue\n        if not isinstance(q.get(\"answer\"), str) or not q[\"answer\"].strip(): continue\n        if type(q.get(\"difficulty\")) is not int or not 1 <= q[\"difficulty\"] <= 3: continue\n        options = q.get(\"options\")\n        if not isinstance(options, list): continue\n        if qtype == \"choice\":\n            if len(options) != 4 or any(not isinstance(o, str) or not o.strip() for o in options): continue\n            if q[\"answer\"].strip().upper() not in (\"A\", \"B\", \"C\", \"D\"): continue\n            q[\"answer\"] = q[\"answer\"].strip().upper()\n            q[\"code\"] = \"\"\n        elif options: continue\n        if not q.get(\"stem\") or not q.get(\"\
+          answer\"): continue\n        if q.get(\"type\") == \"choice\" and len(q.get(\"\
+          options\") or []) != 4: continue\n        if qtype == \"output_predict\":\n            codec = q.get(\"code\", \"\")\n            if not isinstance(codec, str): continue\n            if not codec.strip():\n                cm = re.search(r\"#include[\\s\\S]*\", q[\"stem\"])\n                codec = cm.group(0) if cm else \"\"\n            if not codec.strip(): continue\n            q[\"code\"] = fix_nl(codec)\n        q[\"stem\"] = fix_nl(q[\"stem\"\
+          ])\n        q[\"answer\"] = fix_nl(str(q[\"answer\"]))\n        if q.get(\"\
+          options\"):\n            q[\"options\"] = [fix_nl(str(o)) for o in q[\"\
+          options\"]]\n        if q.get(\"explanation\"):\n            q[\"explanation\"\
+          ] = fix_nl(q[\"explanation\"])\n        ok.append(q)\n    if not ok:\n \
+          \       return {\"reply\": \"题目全部未过质检，已降级：请稍后重试。\", \"count\": \"0\", \"\
+          bank\": \"[]\"}\n    lines = [\"\U0001F4DD 针对性练习（共 \" + str(len(ok)) + \"\
+          \ 题）\"]\n    for i, q in enumerate(ok, 1):\n        lines.append(str(i)\
+          \ + \". [\" + str(q.get(\"knowledge_id\", \"\")) + \" | 难度\" + str(q.get(\"\
+          difficulty\", 1)) + \"] \" + q[\"stem\"])\n        if q.get(\"type\") == \"output_predict\":\n            lines.append(\"```c\\n\" + q[\"code\"].strip() + \"\\n```\")\n        for op in q.get(\"options\"\
+          ) or []:\n            lines.append(\"   \" + op)\n    lines.append(\"\\\
+          n作答后直接回复（如“第1题选B”或给出程序输出），我会判题并更新掌握度。答案先不公布哦。\")\n    return {\"reply\"\
+          : \"\\n\".join(lines), \"count\": str(len(ok)), \"bank\": json.dumps(ok,\
+          \ ensure_ascii=False)}"
+        code_language: python3
+        outputs:
+          bank:
+            children: null
+            type: string
+          count:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+        selected: false
+        title: 题目质检闸门
+        type: code
+        variables:
+        - value_selector:
+          - llm_gen
+          - text
+          variable: raw
+      id: gen_check
+      position:
+        x: 1280
+        y: 480
+      type: custom
+    - data:
+        items:
+        - input_type: variable
+          operation: over-write
+          value:
+          - gen_check
+          - bank
+          variable_selector:
+          - conversation
+          - last_practice
+        selected: false
+        title: 保存最近练习
+        type: assigner
+        version: '2'
+      id: va_practice
+      position:
+        x: 1580
+        y: 480
+      type: custom
+    - data:
+        answer: '{{#gen_check.reply#}}'
+        selected: false
+        title: 回复·练习
+        type: answer
+        variables: []
+      id: ans_practice
+      position:
+        x: 1880
+        y: 480
+      type: custom
+    - data:
+        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
+          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
+          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
+          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
+          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
+          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
+          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
+          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
+          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+          .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
+          \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
+          \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
+          \ []\n    now = time.time()\n    def score(kid):\n        num = den = 0.0\n\
+          \        for r in rs:\n            if r.get(\"knowledge_id\") != kid: continue\n\
+          \            w = 0.5 ** (max(0.0, (now - float(r.get(\"ts\", now))) / 86400.0)\
+          \ / 7.0)\n            den += w\n            if r.get(\"correct\"): num +=\
+          \ w\n        return None if den == 0 else round(num / den * 100, 1)\n  \
+          \  lines = [\"\U0001F4CA 学习报告\", \"公式：掌握度 = 近期作答加权正确率 × 100（权重每 7 天减半，越近越重要；新错题计一次错误作答）\"\
+          , \"\"]\n    evaluated = [(score(k), k) for k in WL if score(k) is not None]\n    gs = json.loads(learning_goals or \"[]\")\n    goal_reports = []\n    for g in gs:\n        kid = g.get(\"knowledge_id\")\n        if kid not in WL: continue\n        current = score(kid)\n        target = float(g.get(\"target_score\", 80))\n        deadline = float(g.get(\"deadline_ts\", now))\n        status = \"未评估\" if current is None else \"已达成\" if current >= target else \"已逾期\" if deadline < now else \"进行中\"\n        goal_reports.append({\"knowledge_id\": kid, \"current_score\": current, \"target_score\": target, \"gap\": None if current is None else round(max(0.0, target - current), 1), \"deadline_ts\": deadline, \"status\": status})\n    def accuracy(lo, hi):\n        selected = [r for r in rs if lo * 86400.0 <= now - float(r.get(\"ts\", now)) < hi * 86400.0]\n        return None if not selected else round(sum(1 for r in selected if r.get(\"correct\")) / len(selected) * 100, 1)\n    recent_accuracy = accuracy(0, 7)\n    previous_accuracy = accuracy(7, 14)\n    trend_change = None if recent_accuracy is None or previous_accuracy is None else round(recent_accuracy - previous_accuracy, 1)\n    dist = {}\n    for m in ms:\n        k = m.get(\"knowledge_id\") or \"未归类\"\n        dist[k] = dist.get(k, 0) + 1\n    mastery = [{\"knowledge_id\": k, \"score\": s} for s, k in sorted(evaluated)]\n    weak_points = [{\"knowledge_id\": k, \"score\": s} for s, k in sorted(evaluated) if s < 60][:5]\n\
+          \    if not evaluated and not ms and not goal_reports:\n        lines.append(\"当前无任何作答/错题记录 →\
+          \ 全部知识点“未评估”。先做几道练习或登记错题，我再给你画像。\")\n    else:\n        lines.append(\"\
+          已评估知识点：\")\n        for s, k in sorted(evaluated):\n            lines.append(\"\
+          \  \" + k + \"：\" + str(s) + \" 分\")\n        lines.append(\"其余 \" + str(len(WL)\
+          \ - len(evaluated)) + \" 个知识点：未评估\")\n        weak = [(s, k) for s, k in\
+          \ sorted(evaluated) if s < 60][:5]\n        if weak:\n            lines.append(\"\
+          \\n薄弱点 Top\" + str(len(weak)) + \"：\" + \"、\".join(k + \"(\" + str(s) +\
+          \ \"分)\" for s, k in weak))\n        else:\n            lines.append(\"\\\
+          n薄弱点：暂无明显薄弱（已评估知识点均 ≥ 60 分）。\")\n        dist = {}\n        for m in ms:\n\
+          \            k = m.get(\"knowledge_id\") or \"未归类\"\n            dist[k]\
+          \ = dist.get(k, 0) + 1\n        if dist:\n            lines.append(\"\\\
+          n错题分布（共 \" + str(len(ms)) + \" 条）：\")\n            for k, c in sorted(dist.items(),\
+          \ key=lambda x: -x[1]):\n                lines.append(\"  \" + k + \"：\"\
+          \ + str(c) + \" 条\")\n        lines.append(\"\")\n    lines.append(\"🎯 学习目标\")\n    if not goal_reports:\n        lines.append(\"  尚未设置。可说：我要在一周内把指针基础学到80分。\")\n    for g in goal_reports:\n        deadline_text = time.strftime(\"%Y-%m-%d\", time.gmtime(g[\"deadline_ts\"] + 8 * 3600))\n        if g[\"current_score\"] is None:\n            lines.append(\"  \" + g[\"knowledge_id\"] + \"：尚未评估，目标\" + str(g[\"target_score\"]) + \"分（截止\" + deadline_text + \"）；先完成相关练习后再查看差距。\")\n            continue\n        current_text = str(g[\"current_score\"]) + \"分\"\n        gap_text = \"差\" + str(g[\"gap\"]) + \"分\"\n        lines.append(\"  \" + g[\"knowledge_id\"] + \"：当前\" + current_text + \" / 目标\" + str(g[\"target_score\"]) + \"分，\" + gap_text + \"，\" + g[\"status\"] + \"（截止\" + deadline_text + \"）\")\n    lines.append(\"\")\n    lines.append(\"📈 近7天趋势\")\n    recent_text = \"暂无记录\" if recent_accuracy is None else str(recent_accuracy) + \"%\"\n    previous_text = \"暂无记录\" if previous_accuracy is None else str(previous_accuracy) + \"%\"\n    change_text = \"暂无可比数据\" if trend_change is None else (\"+\" if trend_change > 0 else \"\") + str(trend_change) + \"个百分点\"\n    lines.append(\"  最近7天正确率：\" + recent_text + \"；此前7天：\" + previous_text + \"；变化：\" + change_text)\n    report = {\"generated_ts\": now, \"storage_scope\": \"conversation\", \"total_attempts\": len(rs), \"correct_attempts\": sum(1 for r in rs if r.get(\"correct\")), \"mastery\": mastery, \"weak_points\": weak_points, \"mistake_distribution\": dist, \"goals\": goal_reports, \"trend\": {\"recent_7d_accuracy\": recent_accuracy, \"previous_7d_accuracy\": previous_accuracy, \"change\": trend_change}}\n    lines.append(\"\\n总作答 \" + str(len(rs)) +\
+          \ \" 次。建议：针对薄弱点说“出几道练习题”。\")\n    reply = \"\\n\".join(lines)\n    response = {\"type\": \"learning_report\", \"version\": 1, \"reply\": reply, \"report\": report}\n    return {\"reply\": reply, \"report_json\": json.dumps(report, ensure_ascii=False), \"response_json\": json.dumps(response, ensure_ascii=False)}"
+        code_language: python3
+        outputs:
+          reply:
+            children: null
+            type: string
+          report_json:
+            children: null
+            type: string
+          response_json:
+            children: null
+            type: string
+        selected: false
+        title: 学习报告（目标+掌握度实算）
+        type: code
+        variables:
+        - value_selector:
+          - conversation
+          - records
+          variable: records
+        - value_selector:
+          - conversation
+          - mistakes
+          variable: mistakes
+        - value_selector:
+          - conversation
+          - learning_goals
+          variable: learning_goals
+      id: mastery_report
+      position:
+        x: 680
+        y: 680
+      type: custom
+    - data:
+        answer: '{{#mastery_report.response_json#}}'
+        selected: false
+        title: 回复·学习报告
+        type: answer
+        variables: []
+      id: ans_progress
+      position:
+        x: 980
+        y: 680
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: true
+            size: 10
+        model:
+          completion_params:
+            temperature: 0
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: '你是 C 语言助教的判题信息抽取器。结合上下文最近一次练习列表和学生最新消息，只输出一个 JSON 对象：
+
+            {"question_no": 题号数字(找不到填0), "knowledge_id": "知识点编号", "type": "choice
+            或 output_predict 或 programming", "student_answer": "学生作答内容", "code": "相关C代码"}
+
+            规则：
+
+            - 回复选项字母→choice，student_answer=字母，code=""
+
+            - 给出程序输出→output_predict，student_answer=输出文本，code=题目中的完整C代码（从上下文复制）
+
+            - 提交自己写的代码→programming，code=学生代码，student_answer=""
+
+            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
+            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
+            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
+            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
+            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
+            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
+            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
+            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
+            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+
+            - 不要输出任何多余文字。'
+        selected: false
+        title: 判题信息抽取
+        type: llm
+        vision:
+          enabled: false
+      id: llm_grade_parse
+      position:
+        x: 680
+        y: 880
+      type: custom
+    - data:
+        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
+          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
+          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
+          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
+          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
+          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
+          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
+          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
+          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+          .split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s, str)\
+          \ or BS + \"n\" not in s:\n        return s\n    out = []\n    q = None\n\
+          \    i = 0\n    while i < len(s):\n        c = s[i]\n        if q:\n   \
+          \         out.append(c)\n            if c == BS and i + 1 < len(s):\n  \
+          \              out.append(s[i + 1])\n                i += 2\n          \
+          \      continue\n            if c == q:\n                q = None\n    \
+          \        i += 1\n            continue\n        if c == chr(34) or c == chr(39):\n\
+          \            q = c\n            out.append(c)\n            i += 1\n    \
+          \        continue\n        if s.startswith(BS + \"n\", i):\n           \
+          \ out.append(chr(10))\n            i += 2\n            continue\n      \
+          \  if s.startswith(BS + \"t\", i):\n            out.append(chr(9))\n   \
+          \         i += 2\n            continue\n        out.append(c)\n        i\
+          \ += 1\n    return \"\".join(out)\ndef main(raw: str, last_practice: str)\
+          \ -> dict:\n    empty = {\"body\": \"{}\", \"knowledge_id\": \"\", \"ptype\"\
+          : \"\", \"student_answer\": \"\", \"correct_answer\": \"\", \"question_summary\"\
+          : \"\", \"l1_correct\": \"\", \"l1_feedback\": \"\", \"matched\": \"false\"\
+          }\n    m = re.search(r\"\\{[\\s\\S]*\\}\", raw or \"\")\n    if not m:\n\
+          \        return dict(empty, l1_feedback=\"没听懂你的作答。请回复如“第1题选B”，或先让我出题。\"\
+          )\n    try:\n        d = json.loads(m.group(0))\n    except Exception:\n\
+          \        return dict(empty, l1_feedback=\"作答解析失败，请回复如“第1题选B”。\")\n    try:\n\
+          \        bank = json.loads(last_practice or \"[]\")\n    except Exception:\n\
+          \        bank = []\n    no = 0\n    try:\n        no = int(d.get(\"question_no\"\
+          ) or 0)\n    except Exception:\n        no = 0\n    q = bank[no - 1] if\
+          \ 1 <= no <= len(bank) else None\n    if q is None:\n        cands = [x\
+          \ for x in bank if x.get(\"knowledge_id\") == d.get(\"knowledge_id\", \"\
+          \")]\n        q = cands[0] if cands else None\n    if q is None:\n     \
+          \   return dict(empty, l1_feedback=\"找不到对应的练习题。请先说“出几道练习题”，作答后再回复答案。\")\n\
+          \    kid = q.get(\"knowledge_id\", \"\")\n    if kid not in WL: kid = \"\
+          \"\n    qtype = q.get(\"type\", \"choice\")\n    if d.get(\"type\") == \"programming\": qtype = \"programming\"\n    sa = str(d.get(\"student_answer\"\
+          , \"\")).strip()\n    codec = str(d.get(\"code\", \"\")).strip()\n    codec = str(q.get(\"code\") or codec).strip()\n    ans\
+          \ = str(q.get(\"answer\", \"\")).strip()\n    summary = str(q.get(\"stem\"\
+          , \"\"))[:120]\n    base = {\"knowledge_id\": kid, \"student_answer\": sa,\
+          \ \"correct_answer\": ans, \"question_summary\": summary, \"matched\": \"\
+          true\"}\n    if qtype == \"choice\":\n        body = {\"type\": \"choice\"\
+          , \"student_answer\": sa, \"answer\": ans}\n        ok = sa.upper() == ans.upper()\
+          \ and sa != \"\"\n        fb = \"回答正确 ✅\" if ok else \"回答错误 ❌ 正确答案是 \" +\
+          \ ans + \"。\"\n        return dict(base, body=json.dumps(body, ensure_ascii=False),\
+          \ ptype=\"choice\", l1_correct=\"true\" if ok else \"false\", l1_feedback=fb)\n\
+          \    if qtype == \"output_predict\":\n        cm = re.search(r\"#include[\\\
+          s\\S]*\", str(q.get(\"stem\", \"\")))\n        codec = fix_nl(codec or cm.group(0))\
+          \ if cm else fix_nl(codec)\n        body = {\"type\": \"output_predict\"\
+          , \"code\": codec, \"expected\": sa}\n        return dict(base, body=json.dumps(body,\
+          \ ensure_ascii=False), ptype=\"output_predict\", l1_correct=\"\", l1_feedback=\"\
+          \")\n    cases = q.get(\"cases\")\n    valid_cases = isinstance(cases, list) and 1 <= len(cases) <= 20 and all(isinstance(tc, dict) and isinstance(tc.get(\"input\", \"\"), str) and isinstance(tc.get(\"expected\", \"\"), str) for tc in cases)\n    if qtype in (\"programming\", \"fill_blank\") and valid_cases:\n        body = {\"type\": qtype, \"code\": fix_nl(codec or sa), \"cases\": cases}\n        return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=qtype, l1_correct=\"\", l1_feedback=\"\")\n    body = {\"type\": \"compile_check\", \"code\": fix_nl(codec or sa)}\n    return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=\"compile_check\", l1_correct=\"\", l1_feedback=\"\")"
+        code_language: python3
+        outputs:
+          body:
+            children: null
+            type: string
+          correct_answer:
+            children: null
+            type: string
+          knowledge_id:
+            children: null
+            type: string
+          l1_correct:
+            children: null
+            type: string
+          l1_feedback:
+            children: null
+            type: string
+          matched:
+            children: null
+            type: string
+          ptype:
+            children: null
+            type: string
+          question_summary:
+            children: null
+            type: string
+          student_answer:
+            children: null
+            type: string
+        selected: false
+        title: 判题准备（L1本地兜底）
+        type: code
+        variables:
+        - value_selector:
+          - llm_grade_parse
+          - text
+          variable: raw
+        - value_selector:
+          - conversation
+          - last_practice
+          variable: last_practice
+      id: grade_prep
+      position:
+        x: 980
+        y: 880
+      type: custom
+    - data:
+        authorization:
+          type: no-auth
+        body:
+          data:
+          - key: ''
+            type: text
+            value: '{{#grade_prep.body#}}'
+          type: json
+        default_value:
+        - key: body
+          type: string
+          value: '{}'
+        - key: status_code
+          type: number
+          value: 0
+        error_strategy: default-value
+        headers: Content-Type:application/json
+        method: post
+        params: ''
+        retry_config:
+          max_retries: 1
+          retry_enabled: true
+          retry_interval: 1000
+        selected: false
+        timeout:
+          connect: 10
+          read: 150
+          write: 10
+        title: gcc 沙箱判题
+        type: http-request
+        url: http://host.docker.internal:8001/grade
+      id: http_grade
+      position:
+        x: 1280
+        y: 880
+      type: custom
+    - data:
+        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
+          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
+          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
+          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
+          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
+          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
+          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
+          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
+          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+          .split(\", \")\ndef main(http_body: str, status: int, knowledge_id: str,\
+          \ ptype: str, matched: str, student_answer: str, correct_answer: str, question_summary:\
+          \ str, l1_correct: str, l1_feedback: str, records: str, mistakes: str) ->\
+          \ dict:\n    try: rs = json.loads(records or \"[]\")\n    except Exception:\
+          \ rs = []\n    try: ms = json.loads(mistakes or \"[]\")\n    except Exception:\
+          \ ms = []\n    now = time.time()\n    def score(kid):\n        num = den\
+          \ = 0.0\n        for r in rs:\n            if r.get(\"knowledge_id\") !=\
+          \ kid: continue\n            w = 0.5 ** (max(0.0, (now - float(r.get(\"\
+          ts\", now))) / 86400.0) / 7.0)\n            den += w\n            if r.get(\"\
+          correct\"): num += w\n        return None if den == 0 else round(num / den\
+          \ * 100, 1)\n    if matched != \"true\":\n        return {\"reply\": l1_feedback\
+          \ or \"请先让我出题，再回复你的答案。\", \"new_records\": json.dumps(rs, ensure_ascii=False),\
+          \ \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if ptype == \"choice\" and not correct_answer.strip():\n        return {\"reply\": \"判题配置错误：未提供标准答案，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    correct = None\n\
+          \    feedback = \"\"\n    try:\n        resp = json.loads(http_body or \"\
+          {}\")\n    except Exception:\n        resp = {}\n    if status == 200 and isinstance(resp, dict) and resp:\n        feedback = str(resp.get(\"feedback\", \"\"))\n        if ptype == \"compile_check\" or resp.get(\"evaluated\") is False or resp.get(\"error_type\") in (\"judge_unavailable\", \"sandbox_unavailable\", \"judge_timeout\", \"sandbox_error\", \"invalid_judge_response\"):\n            correct = None\n        elif type(resp.get(\"correct\")) is bool:\n            correct = resp[\"correct\"]\n        else:\n            feedback = \"判题服务返回了无法识别的结果，本次不计成绩。\"\n        detail = resp.get(\"detail\", {})\n        if ptype == \"output_predict\" and isinstance(detail, dict) and detail.get(\"compile_ok\") is False:\n            correct = None\n            feedback = \"题目代码未通过编译，本次不计成绩。请重新出题后再作答。\"\n    elif ptype == \"choice\" and l1_correct in (\"true\", \"false\"):\n        correct = l1_correct == \"true\"\n        feedback = l1_feedback + \"（本地判题）\"\n    else:\n        feedback = \"判题服务暂时不可用，选择题可本地判，代码判题请稍后重试。\"\n    if correct is None:\n        if not feedback:\n            feedback = \"本次未完成判题，请稍后重试。\"\n        if \"不计成绩\" not in feedback:\n            feedback += \"\\n本次不计成绩，不会写入错题本。\"\n        return {\"reply\": feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if knowledge_id not in WL:\n        return {\"reply\": feedback + \"\\n知识点未识别，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    before = score(knowledge_id)\n\
+          \    rs.append({\"knowledge_id\": knowledge_id, \"correct\": correct, \"\
+          ts\": now})\n    after = score(knowledge_id)\n    b = \"未评估\" if before\
+          \ is None else str(before)\n    a = \"未评估\" if after is None else str(after)\n\
+          \    feedback += \"\\n\U0001F4CA \" + knowledge_id + \" 掌握度：\" + b + \"\
+          \ → \" + a\n    if not correct:\n        ms.append({\"question\": question_summary,\
+          \ \"my_answer\": student_answer, \"correct_answer\": correct_answer, \"\
+          reason\": \"练习判题判定错误，自动回流错题本\", \"knowledge_id\": knowledge_id, \"ts\":\
+          \ now})\n        feedback += \"\\n❌ 已自动记入错题本。\"\n    return {\"reply\":\
+          \ feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\"\
+          : json.dumps(ms, ensure_ascii=False)}"
+        code_language: python3
+        outputs:
+          new_mistakes:
+            children: null
+            type: string
+          new_records:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+        selected: false
+        title: 判题结果+记录落库
+        type: code
+        variables:
+        - value_selector:
+          - http_grade
+          - body
+          variable: http_body
+        - value_selector:
+          - http_grade
+          - status_code
+          variable: status
+        - value_selector:
+          - grade_prep
+          - knowledge_id
+          variable: knowledge_id
+        - value_selector:
+          - grade_prep
+          - ptype
+          variable: ptype
+        - value_selector:
+          - grade_prep
+          - matched
+          variable: matched
+        - value_selector:
+          - grade_prep
+          - student_answer
+          variable: student_answer
+        - value_selector:
+          - grade_prep
+          - correct_answer
+          variable: correct_answer
+        - value_selector:
+          - grade_prep
+          - question_summary
+          variable: question_summary
+        - value_selector:
+          - grade_prep
+          - l1_correct
+          variable: l1_correct
+        - value_selector:
+          - grade_prep
+          - l1_feedback
+          variable: l1_feedback
+        - value_selector:
+          - conversation
+          - records
+          variable: records
+        - value_selector:
+          - conversation
+          - mistakes
+          variable: mistakes
+      id: grade_result
+      position:
+        x: 1580
+        y: 880
+      type: custom
+    - data:
+        items:
+        - input_type: variable
+          operation: over-write
+          value:
+          - grade_result
+          - new_records
+          variable_selector:
+          - conversation
+          - records
+        - input_type: variable
+          operation: over-write
+          value:
+          - grade_result
+          - new_mistakes
+          variable_selector:
+          - conversation
+          - mistakes
+        selected: false
+        title: 落库作答与错题
+        type: assigner
+        version: '2'
+      id: va_grade
+      position:
+        x: 1880
+        y: 880
+      type: custom
+    - data:
+        answer: '{{#grade_result.reply#}}'
+        selected: false
+        title: 回复·判题
+        type: answer
+        variables: []
+      id: ans_grade
+      position:
+        x: 2180
+        y: 880
+      type: custom
+    - data:
+        code: "import json, time\ndef main(query: str, pending: str, mistakes: str,\
+          \ records: str) -> dict:\n    try: ms = json.loads(mistakes or \"[]\")\n\
+          \    except Exception: ms = []\n    try: rs = json.loads(records or \"[]\"\
+          )\n    except Exception: rs = []\n    keep = {\"new_mistakes\": json.dumps(ms,\
+          \ ensure_ascii=False), \"new_records\": json.dumps(rs, ensure_ascii=False),\
+          \ \"new_pending\": \"\"}\n    q = (query or \"\").strip()\n    if any(k\
+          \ in q for k in [\"取消\", \"放弃\", \"不要\", \"算了\"]):\n        return dict(keep,\
+          \ reply=\"好的，已取消本次错题录入。\")\n    if not pending:\n        return dict(keep,\
+          \ reply=\"当前没有待确认的错题。先说“帮我记录一道错题”，我整理后你再确认。\")\n    try:\n        d = json.loads(pending)\n\
+          \    except Exception:\n        return dict(keep, reply=\"待确认数据损坏，请重新录入错题。\"\
+          )\n    now = time.time()\n    d[\"ts\"] = now\n    ms.append(d)\n    kid\
+          \ = d.get(\"knowledge_id\", \"\")\n    if kid:\n        rs.append({\"knowledge_id\"\
+          : kid, \"correct\": False, \"ts\": now})\n    card = \"\U0001F4D2 已保存到错题本（第\
+          \ \" + str(len(ms)) + \" 条）\\n题目：\" + str(d.get(\"question\", \"\")) + \"\
+          \\n知识点：\" + (kid or \"未归类\") + \"\\n该错题已计入掌握度（一次错误作答）。说“我的掌握度”查看画像。\"\n\
+          \    return {\"reply\": card, \"new_mistakes\": json.dumps(ms, ensure_ascii=False),\
+          \ \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_pending\":\
+          \ \"\"}"
+        code_language: python3
+        outputs:
+          new_mistakes:
+            children: null
+            type: string
+          new_pending:
+            children: null
+            type: string
+          new_records:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+        selected: false
+        title: 错题确认入库
+        type: code
+        variables:
+        - value_selector:
+          - sys
+          - query
+          variable: query
+        - value_selector:
+          - conversation
+          - pending_mistake
+          variable: pending
+        - value_selector:
+          - conversation
+          - mistakes
+          variable: mistakes
+        - value_selector:
+          - conversation
+          - records
+          variable: records
+      id: confirm_commit
+      position:
+        x: 680
+        y: 1080
+      type: custom
+    - data:
+        items:
+        - input_type: variable
+          operation: over-write
+          value:
+          - confirm_commit
+          - new_mistakes
+          variable_selector:
+          - conversation
+          - mistakes
+        - input_type: variable
+          operation: over-write
+          value:
+          - confirm_commit
+          - new_records
+          variable_selector:
+          - conversation
+          - records
+        - input_type: variable
+          operation: over-write
+          value:
+          - confirm_commit
+          - new_pending
+          variable_selector:
+          - conversation
+          - pending_mistake
+        selected: false
+        title: 落库错题与记录
+        type: assigner
+        version: '2'
+      id: va_confirm
+      position:
+        x: 980
+        y: 1080
+      type: custom
+    - data:
+        answer: '{{#confirm_commit.reply#}}'
+        selected: false
+        title: 回复·已入库
+        type: answer
+        variables: []
+      id: ans_confirmed
+      position:
+        x: 1280
+        y: 1080
+      type: custom
+    - data:
+        answer: 我是 C 语言学习助教，这个问题超出我的服务范围啦 😊 试试问我指针、数组、函数，或者说“帮我记录一道错题”“给我出几道练习题”。
+        selected: false
+        title: 护栏·拒答
+        type: answer
+        variables: []
+      id: ans_refuse
+      position:
+        x: 680
+        y: 1280
+      type: custom
+    - data:
+        code: "import json\ndef main(mistakes: str) -> dict:\n    try: ms = json.loads(mistakes\
+          \ or \"[]\")\n    except Exception: ms = []\n    if not ms:\n        return\
+          \ {\"reply\": \"错题本还是空的 \U0001F389 说“帮我记录一道错题”开始积累，或先让我出几道练习题。\"}\n    lines\
+          \ = [\"\U0001F4D5 你的错题本（共 \" + str(len(ms)) + \" 条，最近 \" + str(min(10, len(ms)))\
+          \ + \" 条）：\"]\n    for i, m in enumerate(ms[-10:][::-1], 1):\n        lines.append(str(i)\
+          \ + \". \" + str(m.get(\"question\", \"\"))[:100])\n        lines.append(\"\
+          \   我的答案：\" + str(m.get(\"my_answer\", \"\")) + \" → 正确：\" + str(m.get(\"\
+          correct_answer\", \"\")))\n        lines.append(\"   知识点：\" + (m.get(\"\
+          knowledge_id\") or \"未归类\") + (\"　原因：\" + str(m.get(\"reason\", \"\"))[:60]\
+          \ if m.get(\"reason\") else \"\"))\n    dist = {}\n    for m in ms:\n  \
+          \      k = m.get(\"knowledge_id\") or \"未归类\"\n        dist[k] = dist.get(k,\
+          \ 0) + 1\n    top = sorted(dist.items(), key=lambda x: -x[1])[:3]\n    lines.append(\"\
+          \\n错得最多：\" + \"、\".join(k + \"(\" + str(c) + \"条)\" for k, c in top))\n\
+          \    lines.append(\"说“我的掌握度”查看画像，或“针对薄弱点出题”专项突破。\")\n    return {\"reply\"\
+          : \"\\n\".join(lines)}"
+        code_language: python3
+        outputs:
+          reply:
+            children: null
+            type: string
+        selected: false
+        title: 错题本查询
+        type: code
+        variables:
+        - value_selector:
+          - conversation
+          - mistakes
+          variable: mistakes
+      id: mistake_list
+      position:
+        x: 680
+        y: 1480
+      type: custom
+    - data:
+        answer: '{{#mistake_list.reply#}}'
+        selected: false
+        title: 回复·错题本
+        type: answer
+        variables: []
+      id: ans_mistakes
+      position:
+        x: 980
+        y: 1480
+      type: custom
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        memory:
+          query_prompt_template: '{{#sys.query#}}'
+          window:
+            enabled: false
+            size: 10
+        model:
+          completion_params:
+            temperature: 0
+          mode: chat
+          name: qwen-plus
+          provider: langgenius/tongyi/tongyi
+        prompt_template:
+        - role: system
+          text: |-
+            你是 C 语言助教的学习目标解析器。只输出一个 JSON 对象，不要额外文字：
+            {"action":"set 或 view 或 clear","knowledge_id":"知识点编号","target_score":80,"days":7}
+
+            规则：
+            - 设置或修改目标用 set；查看目标用 view；清除目标用 clear。
+            - set 未指明分数时 target_score=80，未指明天数时 days=7；view/clear 的这两个字段填 0。
+            - 清除全部目标时 knowledge_id=""；清除某个目标时填对应知识点编号。
+            - knowledge_id 只能从白名单选，无法确定时填 ""：basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - “指针基础”对应 pointer.basic，“结构体指针”对应 struct.pointer_access，“文件打开模式”对应 file.open_mode。不要编造白名单外的编号。
+        selected: false
+        title: 学习目标解析
+        type: llm
+        vision:
+          enabled: false
+      id: llm_goal_parse
+      position:
+        x: 680
+        y: 1680
+      type: custom
+    - data:
+        code: |-
+          import json, re, time
+          WL = "basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc".split(", ")
+          def main(raw: str, learning_goals: str) -> dict:
+              try:
+                  goals = json.loads(learning_goals or "[]")
+                  if not isinstance(goals, list): goals = []
+              except Exception:
+                  goals = []
+              keep = json.dumps(goals, ensure_ascii=False)
+              m = re.search(r"\{[\s\S]*\}", raw or "")
+              if not m:
+                  return {"reply": "没听懂这个目标。请说：我要在一周内把指针基础学到80分。", "new_goals": keep}
+              try:
+                  d = json.loads(m.group(0))
+              except Exception:
+                  return {"reply": "目标解析失败，请换个说法再试。", "new_goals": keep}
+              action = str(d.get("action", ""))
+              kid = str(d.get("knowledge_id", ""))
+              if action == "view":
+                  if not goals:
+                      return {"reply": "你还没有学习目标。可说：我要在一周内把指针基础学到80分。", "new_goals": keep}
+                  lines = ["🎯 你的学习目标（共 " + str(len(goals)) + " 个）："]
+                  for g in goals:
+                      deadline = time.strftime("%Y-%m-%d", time.gmtime(float(g.get("deadline_ts", 0)) + 8 * 3600))
+                      lines.append("- " + str(g.get("knowledge_id")) + "：目标 " + str(g.get("target_score")) + " 分，截止 " + deadline)
+                  lines.append("说“生成学习报告”查看当前差距，或说“清除全部学习目标”重新规划。")
+                  return {"reply": "\n".join(lines), "new_goals": keep}
+              if action == "clear":
+                  if kid and kid not in WL:
+                      return {"reply": "没有识别出要清除的知识点，请换个说法或先查看学习目标。", "new_goals": keep}
+                  if not kid:
+                      return {"reply": "已清除全部学习目标。", "new_goals": "[]"}
+                  new_list = [g for g in goals if g.get("knowledge_id") != kid]
+                  reply = "已清除 " + kid + " 的学习目标。" if len(new_list) < len(goals) else "没有找到 " + kid + " 的学习目标。"
+                  return {"reply": reply, "new_goals": json.dumps(new_list, ensure_ascii=False)}
+              if action != "set" or kid not in WL:
+                  return {"reply": "请给出明确的 C 语言知识点目标，例如：我要在一周内把指针基础学到80分。", "new_goals": keep}
+              try:
+                  target = int(d.get("target_score", 80))
+                  days = int(d.get("days", 7))
+              except Exception:
+                  return {"reply": "目标分数和天数需要是数字，例如80分、7天。", "new_goals": keep}
+              if not 1 <= target <= 100 or not 1 <= days <= 365:
+                  return {"reply": "目标分数请在1–100之间，完成期限请在1–365天之间。", "new_goals": keep}
+              now = time.time()
+              goals = [g for g in goals if g.get("knowledge_id") != kid]
+              goals.append({"knowledge_id": kid, "target_score": target, "deadline_ts": now + days * 86400.0, "created_ts": now})
+              reply = "🎯 已保存学习目标\n知识点：" + kid + "\n目标分数：" + str(target) + "\n完成期限：" + str(days) + " 天（截止 " + time.strftime("%Y-%m-%d", time.gmtime(now + days * 86400.0 + 8 * 3600)) + "）\n未完成目标会优先进入针对性练习；说“生成学习报告”可查看差距。"
+              return {"reply": reply, "new_goals": json.dumps(goals, ensure_ascii=False)}
+        code_language: python3
+        outputs:
+          new_goals:
+            children: null
+            type: string
+          reply:
+            children: null
+            type: string
+        selected: false
+        title: 学习目标增删查
+        type: code
+        variables:
+        - value_selector:
+          - llm_goal_parse
+          - text
+          variable: raw
+        - value_selector:
+          - conversation
+          - learning_goals
+          variable: learning_goals
+      id: goal_update
+      position:
+        x: 980
+        y: 1680
+      type: custom
+    - data:
+        items:
+        - input_type: variable
+          operation: over-write
+          value:
+          - goal_update
+          - new_goals
+          variable_selector:
+          - conversation
+          - learning_goals
+        selected: false
+        title: 保存学习目标
+        type: assigner
+        version: '2'
+      id: va_goal
+      position:
+        x: 1280
+        y: 1680
+      type: custom
+    - data:
+        answer: '{{#goal_update.reply#}}'
+        selected: false
+        title: 回复·学习目标
+        type: answer
+        variables: []
+      id: ans_goal
+      position:
+        x: 1580
+        y: 1680
+      type: custom
+  rag_pipeline_variables: []

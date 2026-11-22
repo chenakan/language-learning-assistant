@@ -1,0 +1,412 @@
+import json
+import os
+import time
+import unittest
+from datetime import datetime, timezone
+
+import yaml
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(ROOT, "dify_dsl", "c_language_tutor_agent.yml"), encoding="utf-8") as f:
+    APP = yaml.safe_load(f)
+
+
+def node_main(node_id):
+    node = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == node_id)
+    namespace = {}
+    exec(node["data"]["code"], namespace)
+    return namespace["main"]
+
+
+class TestWorkflowCode(unittest.TestCase):
+    def test_weak_points_have_deterministic_default(self):
+        result = node_main("weak_calc")("[]", "[]", "[]")
+        self.assertEqual(result["weak_ids"],
+                         "pointer.basic,pointer.array_relation,memory.malloc_free")
+        self.assertIn("暂无", result["weak_text"])
+
+    def test_generator_rejects_unknown_knowledge_id(self):
+        raw = json.dumps([{
+            "knowledge_id": "not.exists", "type": "choice", "stem": "题",
+            "options": ["A. 1", "B. 2", "C. 3", "D. 4"],
+            "answer": "A", "explanation": "", "difficulty": 1, "code": "",
+        }], ensure_ascii=False)
+        result = node_main("gen_check")(raw)
+        self.assertEqual(result["count"], "0")
+        self.assertEqual(result["bank"], "[]")
+
+    def test_generator_accepts_new_id_and_output_code(self):
+        raw = json.dumps([{
+            "knowledge_id": "pointer.string", "type": "output_predict",
+            "stem": "以下代码输出什么？", "options": [], "answer": "3",
+            "explanation": "a[2] 为 3", "difficulty": 1,
+            "code": "#include <stdio.h>\nint main(void){int a[]={1,2,3};printf(\"%d\",a[2]);return 0;}",
+        }], ensure_ascii=False)
+        result = node_main("gen_check")(raw)
+        self.assertEqual(result["count"], "1")
+        self.assertIn("int main", json.loads(result["bank"])[0]["code"])
+        self.assertIn("```c\n#include <stdio.h>", result["reply"])
+        self.assertNotIn("答案：3", result["reply"])
+
+    def test_grade_prep_uses_saved_output_code(self):
+        code = "#include <stdio.h>\nint main(void){printf(\"20\");return 0;}"
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
+                          "type": "output_predict", "student_answer": "20", "code": ""})
+        bank = json.dumps([{"knowledge_id": "pointer.basic", "type": "output_predict",
+                            "stem": "输出什么？", "options": [], "answer": "20",
+                            "code": code, "difficulty": 1}], ensure_ascii=False)
+        result = node_main("grade_prep")(raw, bank)
+        self.assertEqual(json.loads(result["body"])["code"], code)
+
+    def test_grade_prep_honors_programming_submission(self):
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
+                          "type": "programming", "student_answer": "",
+                          "code": "int main(void){return 0;}"})
+        bank = json.dumps([{"knowledge_id": "pointer.basic", "type": "choice",
+                            "stem": "题", "options": ["A", "B", "C", "D"],
+                            "answer": "A", "difficulty": 1}], ensure_ascii=False)
+        result = node_main("grade_prep")(raw, bank)
+        self.assertEqual(result["ptype"], "compile_check")
+        self.assertEqual(json.loads(result["body"])["type"], "compile_check")
+
+    def test_programming_with_test_cases_uses_real_grading(self):
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
+                          "type": "programming", "student_answer": "",
+                          "code": "int main(void){return 0;}"})
+        bank = json.dumps([{"knowledge_id": "pointer.basic", "type": "programming",
+                            "stem": "编写程序", "options": [], "answer": "", "difficulty": 1,
+                            "cases": [{"input": "", "expected": "0"}]}], ensure_ascii=False)
+        prepared = node_main("grade_prep")(raw, bank)
+        body = json.loads(prepared["body"])
+        self.assertEqual(prepared["ptype"], "programming")
+        self.assertEqual(body["type"], "programming")
+        self.assertEqual(body["cases"], [{"input": "", "expected": "0"}])
+        response = json.dumps({"correct": True, "evaluated": True,
+                               "feedback": "全部用例通过", "detail": {"compile_ok": True}})
+        result = node_main("grade_result")(
+            response, 200, prepared["knowledge_id"], prepared["ptype"], prepared["matched"],
+            prepared["student_answer"], prepared["correct_answer"], prepared["question_summary"],
+            prepared["l1_correct"], prepared["l1_feedback"], "[]", "[]")
+        records = json.loads(result["new_records"])
+        self.assertEqual(len(records), 1)
+        self.assertTrue(records[0]["correct"])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+
+    def test_invalid_generated_code_does_not_change_records(self):
+        response = json.dumps({"correct": False, "feedback": "编译失败",
+                               "detail": {"compile_ok": False}}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "pointer.basic", "output_predict", "true",
+            "20", "20", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("不计成绩", result["reply"])
+
+    def test_real_wrong_answer_still_changes_records(self):
+        response = json.dumps({"correct": False, "feedback": "输出不对",
+                               "detail": {"compile_ok": True}}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "pointer.basic", "output_predict", "true",
+            "21", "20", "题", "", "", "[]", "[]")
+        self.assertEqual(len(json.loads(result["new_records"])), 1)
+        self.assertEqual(len(json.loads(result["new_mistakes"])), 1)
+
+    def test_judge_unavailable_does_not_change_records(self):
+        response = json.dumps({"correct": None, "evaluated": False,
+                               "error_type": "judge_unavailable", "retryable": True,
+                               "feedback": "判题服务不可用"}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 503, "pointer.basic", "output_predict", "true",
+            "20", "20", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("不计成绩", result["reply"])
+
+    def test_judge_timeout_does_not_change_records(self):
+        response = json.dumps({"correct": None, "evaluated": False,
+                               "error_type": "judge_timeout", "retryable": True,
+                               "feedback": "判题超时"}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 504, "pointer.basic", "programming", "true",
+            "", "", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("不计成绩", result["reply"])
+
+    def test_invalid_judge_response_does_not_change_records(self):
+        response = json.dumps({"correct": "false", "feedback": "非法响应"})
+        result = node_main("grade_result")(
+            response, 200, "pointer.basic", "output_predict", "true",
+            "20", "20", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("无法识别", result["reply"])
+
+    def test_compile_check_pass_does_not_change_records_or_mastery(self):
+        response = json.dumps({"correct": True, "feedback": "编译通过",
+                               "detail": {"compile_ok": True}}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "pointer.basic", "compile_check", "true",
+            "", "", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("不计成绩", result["reply"])
+        self.assertNotIn("掌握度", result["reply"])
+
+    def test_choice_missing_answer_key_does_not_record_wrong_answer(self):
+        result = node_main("grade_result")(
+            "{}", 503, "pointer.basic", "choice", "true",
+            "A", "", "题", "false", "回答错误", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("未提供标准答案", result["reply"])
+
+    def test_mistake_prompt_supports_brief_error_description(self):
+        node = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == "llm_extract")
+        prompt = node["data"]["prompt_template"][0]["text"]
+        self.assertIn('my_answer 填 "未提供"', prompt)
+        self.assertIn("correct_answer_from_ai=true", prompt)
+        self.assertIn("若学生只描述了错误现象", prompt)
+        self.assertIn("不要直接置空", prompt)
+        self.assertIn("不虚构学生未提供的代码", prompt)
+
+    def test_mistake_brief_description_gets_ai_reference_and_persists(self):
+        raw = json.dumps({
+            "question": "if 语句后误加分号会怎样？",
+            "my_answer": "",
+            "correct_answer": "if 条件后的分号会形成空语句。",
+            "correct_answer_from_ai": True,
+            "reason": "学生只描述错误现象",
+            "knowledge_id": "control.if_else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw)
+        self.assertEqual(result["valid"], "true")
+        self.assertIn("if 语句后误加分号会怎样", result["reply"])
+        self.assertIn("我的答案：未提供", result["reply"])
+        self.assertIn("（AI 参考，请核对）", result["reply"])
+        pending = json.loads(result["pending"])
+        self.assertEqual(pending["my_answer"], "未提供")
+        self.assertNotIn("correct_answer_from_ai", pending)
+        committed = node_main("confirm_commit")("确认", result["pending"], "[]", "[]")
+        saved = json.loads(committed["new_mistakes"])[0]
+        self.assertTrue(saved["correct_answer"].endswith("（AI 参考，请核对）"))
+        records = json.loads(committed["new_records"])
+        self.assertEqual(records[0]["knowledge_id"], "control.if_else")
+        self.assertFalse(records[0]["correct"])
+        self.assertEqual(committed["new_pending"], "")
+
+    def test_mistake_student_provided_answers_stay_unmodified(self):
+        raw = json.dumps({
+            "question": "if 语句后误加分号会怎样？",
+            "my_answer": "if (x > 0);",
+            "correct_answer": "去掉条件后的多余分号",
+            "correct_answer_from_ai": False,
+            "reason": "分号形成空语句",
+            "knowledge_id": "control.if_else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw)
+        self.assertEqual(result["valid"], "true")
+        mistake = json.loads(result["mistake"])
+        self.assertEqual(mistake["my_answer"], "if (x > 0);")
+        self.assertEqual(mistake["correct_answer"], "去掉条件后的多余分号")
+        self.assertNotIn("AI 参考", result["reply"])
+
+    def test_mistake_missing_correct_answer_still_needs_review(self):
+        raw = json.dumps({
+            "question": "if 语句后误加分号会怎样？",
+            "my_answer": "",
+            "correct_answer": "",
+            "correct_answer_from_ai": True,
+            "reason": "无法可靠给出参考答案",
+            "knowledge_id": "control.if_else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw)
+        self.assertEqual(result["valid"], "false")
+        self.assertEqual(result["pending"], "")
+        self.assertIn("信息不全（缺：正确答案）", result["reply"])
+        self.assertNotIn("缺：你的答案", result["reply"])
+        self.assertEqual(json.loads(result["mistake"])["my_answer"], "未提供")
+
+    def test_learning_goal_is_prioritized_for_practice(self):
+        goals = json.dumps([{"knowledge_id": "file.open_mode", "target_score": 80,
+                             "deadline_ts": time.time() + 86400, "created_ts": time.time()}])
+        result = node_main("weak_calc")("[]", "[]", goals)
+        self.assertEqual(result["weak_ids"], "file.open_mode")
+        self.assertIn("优先完成学习目标", result["weak_text"])
+
+    def test_set_learning_goal(self):
+        raw = json.dumps({"action": "set", "knowledge_id": "pointer.basic",
+                          "target_score": 80, "days": 7})
+        result = node_main("goal_update")(raw, "[]")
+        goal = json.loads(result["new_goals"])[0]
+        self.assertEqual(goal["knowledge_id"], "pointer.basic")
+        self.assertEqual(goal["target_score"], 80)
+        self.assertAlmostEqual(goal["deadline_ts"] - goal["created_ts"], 7 * 86400)
+        self.assertIn("已保存学习目标", result["reply"])
+
+    def test_view_and_clear_learning_goal(self):
+        goals = json.dumps([
+            {"knowledge_id": "pointer.basic", "target_score": 80,
+             "deadline_ts": time.time() + 86400, "created_ts": time.time()},
+            {"knowledge_id": "file.open_mode", "target_score": 90,
+             "deadline_ts": time.time() + 86400, "created_ts": time.time()},
+        ])
+        view = node_main("goal_update")(json.dumps({"action": "view"}), goals)
+        self.assertIn("pointer.basic", view["reply"])
+        self.assertIn("file.open_mode", view["reply"])
+        cleared = node_main("goal_update")(json.dumps(
+            {"action": "clear", "knowledge_id": "pointer.basic"}), goals)
+        remaining = json.loads(cleared["new_goals"])
+        self.assertEqual([g["knowledge_id"] for g in remaining], ["file.open_mode"])
+        cleared_all = node_main("goal_update")(json.dumps(
+            {"action": "clear", "knowledge_id": ""}), goals)
+        self.assertEqual(json.loads(cleared_all["new_goals"]), [])
+
+    def test_goal_dates_use_utc_plus_eight(self):
+        deadline = datetime(2026, 1, 1, 16, 30, tzinfo=timezone.utc).timestamp()
+        goals = json.dumps([{"knowledge_id": "pointer.basic", "target_score": 80,
+                             "deadline_ts": deadline, "created_ts": deadline - 86400}])
+        view = node_main("goal_update")(json.dumps({"action": "view"}), goals)
+        self.assertIn("2026-01-02", view["reply"])
+        report = node_main("mastery_report")("[]", "[]", goals)
+        self.assertIn("2026-01-02", report["reply"])
+
+    def test_unevaluated_goal_reply_is_not_repetitive(self):
+        goals = json.dumps([{"knowledge_id": "pointer.dangling", "target_score": 75,
+                             "deadline_ts": time.time() + 86400, "created_ts": time.time()}])
+        result = node_main("mastery_report")("[]", "[]", goals)
+        self.assertIn("尚未评估，目标", result["reply"])
+        self.assertNotIn("当前未评估", result["reply"])
+        self.assertNotIn("待评估", result["reply"])
+        report = json.loads(result["report_json"])
+        self.assertEqual(report["goals"][0]["status"], "未评估")
+        self.assertIsNone(report["goals"][0]["current_score"])
+
+    def test_goal_rejects_invalid_input(self):
+        unknown = node_main("goal_update")(json.dumps(
+            {"action": "set", "knowledge_id": "not.exists", "target_score": 80, "days": 7}), "[]")
+        self.assertEqual(json.loads(unknown["new_goals"]), [])
+        invalid_score = node_main("goal_update")(json.dumps(
+            {"action": "set", "knowledge_id": "pointer.basic", "target_score": 101, "days": 7}), "[]")
+        self.assertEqual(json.loads(invalid_score["new_goals"]), [])
+        self.assertIn("1–100", invalid_score["reply"])
+
+    def test_learning_report_has_goal_gap_and_trend(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": True, "ts": now - 86400},
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now - 86400},
+            {"knowledge_id": "array.basic", "correct": True, "ts": now - 10 * 86400},
+        ])
+        goals = json.dumps([{"knowledge_id": "pointer.basic", "target_score": 80,
+                             "deadline_ts": now + 3 * 86400, "created_ts": now}])
+        result = node_main("mastery_report")(records, "[]", goals)
+        report = json.loads(result["report_json"])
+        self.assertEqual(report["goals"][0]["current_score"], 50.0)
+        self.assertEqual(report["goals"][0]["gap"], 30.0)
+        self.assertEqual(report["goals"][0]["status"], "进行中")
+        self.assertEqual(report["trend"]["recent_7d_accuracy"], 50.0)
+        self.assertEqual(report["trend"]["previous_7d_accuracy"], 100.0)
+        self.assertEqual(report["trend"]["change"], -50.0)
+        self.assertIn("🎯 学习目标", result["reply"])
+        self.assertIn("📈 近7天趋势", result["reply"])
+
+    def test_learning_report_response_envelope_contract(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": True, "ts": now},
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
+        ])
+        mistakes = json.dumps([{"knowledge_id": "pointer.basic"}])
+        goals = json.dumps([{"knowledge_id": "pointer.basic", "target_score": 80,
+                             "deadline_ts": now + 86400, "created_ts": now}])
+        result = node_main("mastery_report")(records, mistakes, goals)
+        payload = json.loads(result["response_json"])
+        self.assertEqual(set(payload), {"type", "version", "reply", "report"})
+        self.assertEqual(payload["type"], "learning_report")
+        self.assertEqual(payload["version"], 1)
+        self.assertEqual(payload["reply"], result["reply"])
+        report = payload["report"]
+        self.assertEqual(report, json.loads(result["report_json"]))
+        self.assertEqual(set(report), {
+            "generated_ts", "storage_scope", "total_attempts", "correct_attempts",
+            "mastery", "weak_points", "mistake_distribution", "goals", "trend",
+        })
+        self.assertIsInstance(report["generated_ts"], float)
+        self.assertEqual(report["storage_scope"], "conversation")
+        self.assertEqual(report["total_attempts"], 2)
+        self.assertEqual(report["correct_attempts"], 1)
+        self.assertEqual(report["mastery"], [{"knowledge_id": "pointer.basic", "score": 50.0}])
+        self.assertEqual(report["weak_points"], report["mastery"])
+        self.assertEqual(report["mistake_distribution"], {"pointer.basic": 1})
+        goal = report["goals"][0]
+        self.assertEqual(set(goal), {
+            "knowledge_id", "current_score", "target_score", "gap", "deadline_ts", "status",
+        })
+        self.assertEqual(goal["current_score"], 50.0)
+        self.assertEqual(goal["target_score"], 80.0)
+        self.assertEqual(goal["gap"], 30.0)
+        self.assertIsInstance(goal["deadline_ts"], float)
+        self.assertEqual(goal["status"], "进行中")
+        self.assertEqual(report["trend"], {
+            "recent_7d_accuracy": 50.0,
+            "previous_7d_accuracy": None,
+            "change": None,
+        })
+
+    def test_learning_report_uses_seven_day_time_decay(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": True, "ts": now - 7 * 86400},
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
+        ])
+        result = node_main("mastery_report")(records, "[]", "[]")
+        report = json.loads(result["report_json"])
+        self.assertEqual(report["mastery"][0]["score"], 33.3)
+
+    def test_weak_points_prefer_more_frequent_mistakes(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
+        ])
+        result = node_main("weak_calc")(records, "[]", "[]")
+        self.assertEqual(result["weak_ids"].split(",")[:2],
+                         ["memory.malloc_free", "pointer.basic"])
+
+    def test_empty_learning_report_is_structured(self):
+        result = node_main("mastery_report")("[]", "[]", "[]")
+        report = json.loads(result["report_json"])
+        self.assertEqual(json.loads(result["response_json"])["report"], report)
+        self.assertEqual(report["total_attempts"], 0)
+        self.assertEqual(report["correct_attempts"], 0)
+        self.assertEqual(report["mastery"], [])
+        self.assertEqual(report["weak_points"], [])
+        self.assertEqual(report["mistake_distribution"], {})
+        self.assertEqual(report["goals"], [])
+        self.assertEqual(report["trend"], {
+            "recent_7d_accuracy": None,
+            "previous_7d_accuracy": None,
+            "change": None,
+        })
+        self.assertIn("未评估", result["reply"])
+
+    def test_learning_goal_graph_and_report_contract(self):
+        graph = APP["workflow"]["graph"]
+        node_ids = {n["id"] for n in graph["nodes"]}
+        self.assertTrue({"llm_goal_parse", "goal_update", "va_goal", "ans_goal"} <= node_ids)
+        edge_pairs = {(e["source"], e["target"]) for e in graph["edges"]}
+        self.assertIn(("intent", "llm_goal_parse"), edge_pairs)
+        self.assertIn(("goal_update", "va_goal"), edge_pairs)
+        variables = {v["name"] for v in APP["workflow"]["conversation_variables"]}
+        self.assertIn("learning_goals", variables)
+        report_node = next(n for n in graph["nodes"] if n["id"] == "mastery_report")
+        self.assertIn("report_json", report_node["data"]["outputs"])
+        self.assertIn("response_json", report_node["data"]["outputs"])
+        answer_node = next(n for n in graph["nodes"] if n["id"] == "ans_progress")
+        self.assertEqual(answer_node["data"]["answer"], "{{#mastery_report.response_json#}}")
+
+
+if __name__ == "__main__":
+    unittest.main()
