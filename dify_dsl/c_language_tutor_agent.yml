@@ -591,7 +591,7 @@ workflow:
         - role: system
           text: '你是 C 语言助教的错题登记工具。从学生描述中提取结构化信息，只输出一个 JSON 对象，不要任何额外文字或 markdown：
 
-            {"question":"题干","my_answer":"学生的答案","correct_answer":"正确答案","reason":"错误原因分析","knowledge_id":"知识点编号"}
+            {"question":"题干","my_answer":"学生的答案或 未提供","correct_answer":"正确答案","correct_answer_from_ai":false,"reason":"错误原因分析","knowledge_id":"知识点编号"}
 
             规则：
 
@@ -605,13 +605,18 @@ workflow:
             file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
             preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
 
-            - 信息缺失时对应字段置空字符串 ""，并在 reason 中说明缺什么、应追问什么。
+            - 不得编造学生的答案；学生没有明确提供自己的答案时，my_answer 填 "未提供"，不得把 AI 推测内容写成学生答案。
 
-            - 不得编造学生答案或正确答案。
+            - 学生提供了正确答案时，沿用学生内容并设 correct_answer_from_ai=false；学生未提供时，你应根据知识点给出可靠的参考答案并设 correct_answer_from_ai=true，不要仅因此留空。确实无法可靠给出时 correct_answer 置 ""，并在 reason 中说明需要人工核对。
+
+            - 若学生只描述了错误现象（如“if 后面多写了分号”），请据此整理成完整题干（如“if 语句后误加分号会怎样”），不要直接置空；只整理题干，不虚构学生未提供的代码、选项或输出。
 
             - 无法归入白名单时 knowledge_id 置 ""。
 
-            - 归类提示：下标越界/最大下标/访问a[n]→array.out_of_bounds；scanf/printf格式符或漏&→basics.format_io；整数相除截断→basics.integer_division；=与==混淆→control.if_else；宏展开副作用→preprocessor.macro；结构体指针访问成员→struct.pointer_access；malloc/free配对→stdlib.dynamic_memory；野指针/释放后访问→pointer.dangling。'
+            - 归类提示：下标越界/最大下标/访问a[n]→array.out_of_bounds；scanf/printf格式符或漏&→basics.format_io；整数相除截断→basics.integer_division；=与==混淆、if 后误加分号→control.if_else；宏展开副作用→preprocessor.macro；结构体指针访问成员→struct.pointer_access；malloc/free配对→stdlib.dynamic_memory；野指针/释放后访问→pointer.dangling。
+
+            简述错误现象的输出示例：
+            {"question":"if 语句后误加分号会怎样？","my_answer":"未提供","correct_answer":"if 条件后的分号会形成空语句，后续语句可能不再受条件控制。","correct_answer_from_ai":true,"reason":"学生只描述了错误现象，题干与参考答案由 AI 整理。","knowledge_id":"control.if_else"}'
         selected: false
         title: 错题抽取 Prompt
         type: llm
@@ -634,14 +639,14 @@ workflow:
           \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\nCN = {\"question\": \"题目\", \"my_answer\": \"你的答案\", \"\
           correct_answer\": \"正确答案\"}\ndef main(raw: str) -> dict:\n    fail = \"\
-          没能整理出错题信息 \U0001F625 请告诉我：题目、你的答案、正确答案（错误原因可选）。\"\n    m = re.search(r\"\
+          没能整理出错题信息。请描述具体错误现象或补充题目；你的答案可填“未提供”，正确答案可由我给出 AI 参考。\"\n    m = re.search(r\"\
           \\{[\\s\\S]*\\}\", raw or \"\")\n    if not m:\n        return {\"reply\"\
           : fail, \"valid\": \"false\", \"mistake\": \"\", \"pending\": \"\"}\n  \
           \  try:\n        d = json.loads(m.group(0))\n    except Exception:\n   \
           \     return {\"reply\": fail, \"valid\": \"false\", \"mistake\": \"\",\
           \ \"pending\": \"\"}\n    for f in [\"question\", \"my_answer\", \"correct_answer\"\
-          , \"reason\", \"knowledge_id\"]:\n        d.setdefault(f, \"\")\n    missing\
-          \ = [f for f in [\"question\", \"my_answer\", \"correct_answer\"] if not\
+          , \"reason\", \"knowledge_id\"]:\n        d.setdefault(f, \"\")\n    ai_ref = d.pop(\"correct_answer_from_ai\", False)\n    ai_ref = ai_ref is True or str(ai_ref).lower() == \"true\"\n    if not str(d[\"my_answer\"]).strip():\n        d[\"my_answer\"] = \"未提供\"\n    d[\"correct_answer\"] = str(d[\"correct_answer\"]).strip()\n    if ai_ref and d[\"correct_answer\"] and \"（AI 参考，请核对）\" not in d[\"correct_answer\"]:\n        d[\"correct_answer\"] += \"（AI 参考，请核对）\"\n    missing\
+          \ = [f for f in [\"question\", \"correct_answer\"] if not\
           \ str(d.get(f, \"\")).strip()]\n    if d.get(\"knowledge_id\") not in WL:\n\
           \        d[\"knowledge_id\"] = \"\"\n    if missing:\n        ask = \"、\"\
           .join(CN[f] for f in missing)\n        known = \"\\n\".join(CN[f] + \"：\"\

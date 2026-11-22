@@ -87,6 +87,72 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertEqual(len(json.loads(result["new_records"])), 1)
         self.assertEqual(len(json.loads(result["new_mistakes"])), 1)
 
+    def test_mistake_prompt_supports_brief_error_description(self):
+        node = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == "llm_extract")
+        prompt = node["data"]["prompt_template"][0]["text"]
+        self.assertIn('my_answer 填 "未提供"', prompt)
+        self.assertIn("correct_answer_from_ai=true", prompt)
+        self.assertIn("若学生只描述了错误现象", prompt)
+        self.assertIn("不要直接置空", prompt)
+        self.assertIn("不虚构学生未提供的代码", prompt)
+
+    def test_mistake_brief_description_gets_ai_reference_and_persists(self):
+        raw = json.dumps({
+            "question": "if 语句后误加分号会怎样？",
+            "my_answer": "",
+            "correct_answer": "if 条件后的分号会形成空语句。",
+            "correct_answer_from_ai": True,
+            "reason": "学生只描述错误现象",
+            "knowledge_id": "control.if_else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw)
+        self.assertEqual(result["valid"], "true")
+        self.assertIn("if 语句后误加分号会怎样", result["reply"])
+        self.assertIn("我的答案：未提供", result["reply"])
+        self.assertIn("（AI 参考，请核对）", result["reply"])
+        pending = json.loads(result["pending"])
+        self.assertEqual(pending["my_answer"], "未提供")
+        self.assertNotIn("correct_answer_from_ai", pending)
+        committed = node_main("confirm_commit")("确认", result["pending"], "[]", "[]")
+        saved = json.loads(committed["new_mistakes"])[0]
+        self.assertTrue(saved["correct_answer"].endswith("（AI 参考，请核对）"))
+        records = json.loads(committed["new_records"])
+        self.assertEqual(records[0]["knowledge_id"], "control.if_else")
+        self.assertFalse(records[0]["correct"])
+        self.assertEqual(committed["new_pending"], "")
+
+    def test_mistake_student_provided_answers_stay_unmodified(self):
+        raw = json.dumps({
+            "question": "if 语句后误加分号会怎样？",
+            "my_answer": "if (x > 0);",
+            "correct_answer": "去掉条件后的多余分号",
+            "correct_answer_from_ai": False,
+            "reason": "分号形成空语句",
+            "knowledge_id": "control.if_else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw)
+        self.assertEqual(result["valid"], "true")
+        mistake = json.loads(result["mistake"])
+        self.assertEqual(mistake["my_answer"], "if (x > 0);")
+        self.assertEqual(mistake["correct_answer"], "去掉条件后的多余分号")
+        self.assertNotIn("AI 参考", result["reply"])
+
+    def test_mistake_missing_correct_answer_still_needs_review(self):
+        raw = json.dumps({
+            "question": "if 语句后误加分号会怎样？",
+            "my_answer": "",
+            "correct_answer": "",
+            "correct_answer_from_ai": True,
+            "reason": "无法可靠给出参考答案",
+            "knowledge_id": "control.if_else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw)
+        self.assertEqual(result["valid"], "false")
+        self.assertEqual(result["pending"], "")
+        self.assertIn("信息不全（缺：正确答案）", result["reply"])
+        self.assertNotIn("缺：你的答案", result["reply"])
+        self.assertEqual(json.loads(result["mistake"])["my_answer"], "未提供")
+
     def test_learning_goal_is_prioritized_for_practice(self):
         goals = json.dumps([{"knowledge_id": "file.open_mode", "target_score": 80,
                              "deadline_ts": time.time() + 86400, "created_ts": time.time()}])

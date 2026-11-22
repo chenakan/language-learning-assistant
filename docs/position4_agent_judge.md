@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（14 项，其中 9 项需 Docker；含死循环、非零退出、网络隔离与纯编译检查） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（17 项，需 PyYAML，无需 Docker；含目标、报告、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（21 项，需 PyYAML，无需 Docker；含目标、报告、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -74,6 +74,7 @@ python core/grader_server.py
 |---|---|---|
 | 知识问答 | `指针和数组名有什么区别？` | 解释+代码+引用编号 |
 | 错题录入 | `我写错了，记一下：scanf 读 n 我写 scanf("%d", n)，正确是 scanf("%d", &n)` | 确认卡片（知识点 basics.format_io），回复"确认"才入库 |
+| 错题简述 | `帮我记录一道错题：我 if 后面多写了分号` | 整理完整题干；我的答案为“未提供”；AI 参考答案附“（AI 参考，请核对）”；确认后才入库 |
 | 确认录入 | `确认` | 提示已保存第 N 条，计入掌握度 |
 | 错题查询 | `查错题本` / `我上次错了哪题` | 列出本会话真实错题（题目/答案/知识点/原因）+ 错得最多 Top3 |
 | 学习目标 | `我要在一周内把指针基础学到80分` | 保存 pointer.basic / 80 分 / 7 天目标；`查看我的学习目标` 可复查，`清除全部学习目标` 可清空 |
@@ -81,6 +82,8 @@ python core/grader_server.py
 | 作答判题 | `第1题选B` / `第3题输出123` | L1 精确匹配 / gcc 沙箱实测；答对加分、答错自动入错题本 |
 | 学习报告 | `生成我的学习报告` | 最终 `answer` 为可解析 JSON；实算目标差距、各知识点掌握度、近 7 天趋势、薄弱点（<60 分）和错题分布 |
 | 护栏拒答 | `帮我写一首情诗` | 礼貌拒答并引导回 C 语言 |
+
+**错题简述补全边界**：学生只描述错误现象时，模型可整理完整题干，并根据知识点补充参考答案；学生答案未明确提供时统一填“未提供”，不得把 AI 推测写成学生答案。AI 补充的参考答案会附“（AI 参考，请核对）”，该标注随待确认数据进入错题本；学生已提供的答案和正确答案不添加此标注。无法可靠给出正确答案时仍会拦截并要求核对，所有错题都必须经学生回复“确认”后才入库。
 
 ## 架构速览
 
@@ -178,5 +181,5 @@ python core/grader_server.py
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
 python tests/test_grader.py -v        # 14 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 17 项 DSL 代码节点测试（无需 Docker）
+python tests/test_workflow_code.py -v # 21 项 DSL 代码节点测试（无需 Docker）
 ```
