@@ -10,12 +10,12 @@
 |---|---|
 | `dify_dsl/c_language_tutor_agent.yml` | Dify DSL（不含任何密钥、不含知识库文档内容） |
 | `data/knowledge/chapter6.md` | 4号位知识卡（指针与内存章 8 张），符合制作要求的 8–10 张 |
-| `core/grader.py` | 分级判题器：L1 精确匹配；L2/L3/L4 gcc 编译运行比对 stdout/测试用例 |
+| `core/grader.py` | 分级判题器：L1 精确匹配；L2/L3/L4 gcc 编译运行比对 stdout/测试用例；基础设施异常与学生答错分离，纯编译不计分 |
 | `core/runner.py` | 沙箱内执行器（编译超时 10s、单用例运行超时 5s、输出截断 64KB） |
-| `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB） |
+| `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
-| `tests/test_grader.py` | 判题器单测（14 项，其中 9 项需 Docker；含死循环、非零退出、网络隔离与纯编译检查） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（21 项，需 PyYAML，无需 Docker；含目标、报告、掌握度衰减与薄弱点排序） |
+| `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（29 项，需 PyYAML，无需 Docker；含目标、报告、异常零落库、编程用例计分、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -65,7 +65,9 @@ python core/grader_server.py
 - 若 Dify 的 SSRF 代理拦截私网地址：在 `deploy/.env` 追加 `SSRF_PROXY_ALLOW_PRIVATE_DOMAINS=host.docker.internal`，然后重建 ssrf_proxy 容器。
 - **服务没启动也不影响其他分支**：选择题自动降级为本地 L1 精确匹配；输出预测/编程题会如实提示"判题服务不可用"。
 
-沙箱边界（§8.5）：`--network none` 禁网络、内存 256MB、0.5 CPU、进程数 64、/tmp 64MB；容器根文件系统只读、移除全部 capabilities、启用 no-new-privileges，并以非 root 用户运行；编译超时 10s、单用例运行超时 5s、外层 30s 兜底并强制清理容器；返回输出截断 64KB、测试用例上限 20 个。程序非零退出会判为失败；纯编译检查不会执行学生代码。输出预测题按空白分词比对（聊天输入不保留换行）；填空/编程题仍按忽略首尾空白后的文本精确比对。
+沙箱边界（§8.5）：`--network none` 禁网络、内存 256MB、0.5 CPU、进程数 64、/tmp 64MB；容器根文件系统只读、移除全部 capabilities、启用 no-new-privileges，并以非 root 用户运行；编译超时 10s、单用例运行超时 5s，外层按 `10s + min(用例数,20) × 5s + 20s` 动态兜底（30–130s）并强制清理容器；Dify HTTP 读取超时同步为 150s。返回输出截断 64KB、测试用例上限 20 个。程序非零退出会判为失败；输出预测题按空白分词比对（聊天输入不保留换行）；填空/编程题仍按忽略首尾空白后的文本精确比对。
+
+**计分与异常边界**：Docker/镜像不可用返回结构化 `error_type=judge_unavailable`、`retryable=true`、`correct=null`、`evaluated=false`，HTTP 状态为 503；外层超时为 504，沙箱执行异常或非法响应为 502。Dify 只在收到已完成评估的布尔型 `correct` 时写入 `records/mistakes`；服务不可用、超时、非法响应、缺少标准答案均不增加记录。无合法用例的编程提交走 `compile_check`，无论编译通过与否都不计分、不改掌握度；提供合法 `cases` 的编程/填空题才走真实 `grade_code` 评价。选择题在判题服务不可达时仍走本地 L1。
 
 ### 5. 发布并测试
 点"发布"，用以下问题冒烟测试九条分支（目标→练习→判题→报告、错题→确认请在**同一个会话**里依次发）：
@@ -79,7 +81,7 @@ python core/grader_server.py
 | 错题查询 | `查错题本` / `我上次错了哪题` | 列出本会话真实错题（题目/答案/知识点/原因）+ 错得最多 Top3 |
 | 学习目标 | `我要在一周内把指针基础学到80分` | 保存 pointer.basic / 80 分 / 7 天目标；`查看我的学习目标` 可复查，`清除全部学习目标` 可清空 |
 | 练习生成 | `出几道练习题` | 未完成的 target_score 目标优先进入出题；3 道题且**答案不公布** |
-| 作答判题 | `第1题选B` / `第3题输出123` | L1 精确匹配 / gcc 沙箱实测；答对加分、答错自动入错题本 |
+| 作答判题 | `第1题选B` / `第3题输出123` | L1 精确匹配 / gcc 沙箱实测；答对加分、答错自动入错题本；服务异常不计成绩；无用例的纯编译检查不计分 |
 | 学习报告 | `生成我的学习报告` | 最终 `answer` 为可解析 JSON；实算目标差距、各知识点掌握度、近 7 天趋势、薄弱点（<60 分）和错题分布 |
 | 护栏拒答 | `帮我写一首情诗` | 礼貌拒答并引导回 C 语言 |
 
@@ -98,7 +100,7 @@ python core/grader_server.py
 ⑧ 错题查询（Python 读会话变量）→ 错题本列表 + 错得最多 Top3；
 ⑨ 学习目标解析 LLM → Python 增删查与校验 → 保存 `learning_goals` → 回复。
 
-**知识点 ID 对齐**：DSL 白名单覆盖团队规划的 39 个 ID。本 PR 仅新增 `data/knowledge/chapter6.md` 的 8 个指针与内存 ID：pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free / pointer.null / pointer.const / pointer.string / memory.realloc；其余 ID 由团队 `data/knowledge/` 的对应分章提供。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队合入后应核对各分章实际 ID；若其他章节使用不同命名，须先统一团队数据与 DSL，不能用重复汇总文件掩盖冲突。
+**知识点 ID 对齐**：DSL 白名单覆盖团队规划的 39 个 ID。本 PR 仅新增 `data/knowledge/chapter6.md` 的 8 个指针与内存 ID：pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free / pointer.null / pointer.const / pointer.string / memory.realloc；其余 ID 由团队 `data/knowledge/` 的对应分章提供。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队合入后应核对各分章实际 ID；若其他章节使用不同命名，须先统一团队数据与 DSL，不能用重复汇总文件掩盖冲突。最终审查 F01 的函数章 `function_*` 与 `func.*` 映射仍须由 2/3/4 号位共同确认，确认前不机械替换白名单；确认后需同步卡片、全部分类提示和双向契约测试。
 
 **多轮记忆**：5 个会话变量 `records`（作答记录）/ `mistakes`（错题本）/ `pending_mistake`（待确认错题）/ `last_practice`（最近练习含答案）/ `learning_goals`（学习目标），由变量赋值节点持久化，练习、判题、目标与报告直接读真实记录。
 **学习目标内部存储**：`learning_goals` 是 JSON 数组，每项为 `{"knowledge_id":"pointer.basic","target_score":80,"deadline_ts":时间戳,"created_ts":时间戳}`；同一知识点再次设置会更新原目标。该变量仅供工作流内部使用，五号位不直接读取。
@@ -172,7 +174,7 @@ python core/grader_server.py
 
 空报告时，`total_attempts=0`、`correct_attempts=0`、`mastery=[]`、`weak_points=[]`、`mistake_distribution={}`、`goals=[]`，`trend` 的三个字段全部为 `null`。前端应校验 `type` 和 `version`；JSON 解析失败或工作流未成功执行时按服务异常处理，不要把其他意图的普通文本当成报告。五号位报告页直接复用上述字段，不另算一套掌握度；如需跨会话历史，必须另接持久化后端。
 **掌握度（§8.4）**：掌握度 = 近期作答加权正确率 × 100，权重 = 0.5^(距今天数/7)；新错题计一次错误作答；无记录 = "未评估"；低于 60 分列为薄弱点。未完成目标优先进入薄弱点排序，达到 `target_score` 后不再因该目标强制优先。算法只保留 DSL 节点内这一套实现，回归测试直接执行节点代码，避免独立副本与线上逻辑不一致。
-**异常兜底**：JSON 解析失败降级追问；目标知识点必须在 39 ID 白名单内，分数限 1–100、期限限 1–365 天；判题服务不可达时选择题走本地 L1；沙箱超时/编译错误都有友好提示，不会崩溃。
+**异常兜底**：JSON 解析失败降级追问；目标知识点必须在 39 ID 白名单内，分数限 1–100、期限限 1–365 天；目标与报告中的截止日期固定按 UTC+8 显示，未评估目标的可读文案不重复堆叠状态。判题服务不可达时选择题走本地 L1，代码判题提示重试且记录零增长；沙箱超时、非法响应和编译错误都有友好提示，纯编译不提升掌握度。
 
 > 注意：在 Dify 里**重新发布**工作流会重置已有会话的会话变量（平台行为）。演示时请先发布再开始会话，中途不要重复发布。
 
@@ -180,6 +182,6 @@ python core/grader_server.py
 
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
-python tests/test_grader.py -v        # 14 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 21 项 DSL 代码节点测试（无需 Docker）
+python tests/test_grader.py -v        # 19 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
+python tests/test_workflow_code.py -v # 29 项 DSL 代码节点测试（无需 Docker）
 ```

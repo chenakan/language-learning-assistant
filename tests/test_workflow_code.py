@@ -2,6 +2,7 @@ import json
 import os
 import time
 import unittest
+from datetime import datetime, timezone
 
 import yaml
 
@@ -65,8 +66,31 @@ class TestWorkflowCode(unittest.TestCase):
                             "stem": "题", "options": ["A", "B", "C", "D"],
                             "answer": "A", "difficulty": 1}], ensure_ascii=False)
         result = node_main("grade_prep")(raw, bank)
-        self.assertEqual(result["ptype"], "programming")
+        self.assertEqual(result["ptype"], "compile_check")
         self.assertEqual(json.loads(result["body"])["type"], "compile_check")
+
+    def test_programming_with_test_cases_uses_real_grading(self):
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
+                          "type": "programming", "student_answer": "",
+                          "code": "int main(void){return 0;}"})
+        bank = json.dumps([{"knowledge_id": "pointer.basic", "type": "programming",
+                            "stem": "编写程序", "options": [], "answer": "", "difficulty": 1,
+                            "cases": [{"input": "", "expected": "0"}]}], ensure_ascii=False)
+        prepared = node_main("grade_prep")(raw, bank)
+        body = json.loads(prepared["body"])
+        self.assertEqual(prepared["ptype"], "programming")
+        self.assertEqual(body["type"], "programming")
+        self.assertEqual(body["cases"], [{"input": "", "expected": "0"}])
+        response = json.dumps({"correct": True, "evaluated": True,
+                               "feedback": "全部用例通过", "detail": {"compile_ok": True}})
+        result = node_main("grade_result")(
+            response, 200, prepared["knowledge_id"], prepared["ptype"], prepared["matched"],
+            prepared["student_answer"], prepared["correct_answer"], prepared["question_summary"],
+            prepared["l1_correct"], prepared["l1_feedback"], "[]", "[]")
+        records = json.loads(result["new_records"])
+        self.assertEqual(len(records), 1)
+        self.assertTrue(records[0]["correct"])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
 
     def test_invalid_generated_code_does_not_change_records(self):
         response = json.dumps({"correct": False, "feedback": "编译失败",
@@ -86,6 +110,56 @@ class TestWorkflowCode(unittest.TestCase):
             "21", "20", "题", "", "", "[]", "[]")
         self.assertEqual(len(json.loads(result["new_records"])), 1)
         self.assertEqual(len(json.loads(result["new_mistakes"])), 1)
+
+    def test_judge_unavailable_does_not_change_records(self):
+        response = json.dumps({"correct": None, "evaluated": False,
+                               "error_type": "judge_unavailable", "retryable": True,
+                               "feedback": "判题服务不可用"}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 503, "pointer.basic", "output_predict", "true",
+            "20", "20", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("不计成绩", result["reply"])
+
+    def test_judge_timeout_does_not_change_records(self):
+        response = json.dumps({"correct": None, "evaluated": False,
+                               "error_type": "judge_timeout", "retryable": True,
+                               "feedback": "判题超时"}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 504, "pointer.basic", "programming", "true",
+            "", "", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("不计成绩", result["reply"])
+
+    def test_invalid_judge_response_does_not_change_records(self):
+        response = json.dumps({"correct": "false", "feedback": "非法响应"})
+        result = node_main("grade_result")(
+            response, 200, "pointer.basic", "output_predict", "true",
+            "20", "20", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("无法识别", result["reply"])
+
+    def test_compile_check_pass_does_not_change_records_or_mastery(self):
+        response = json.dumps({"correct": True, "feedback": "编译通过",
+                               "detail": {"compile_ok": True}}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "pointer.basic", "compile_check", "true",
+            "", "", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("不计成绩", result["reply"])
+        self.assertNotIn("掌握度", result["reply"])
+
+    def test_choice_missing_answer_key_does_not_record_wrong_answer(self):
+        result = node_main("grade_result")(
+            "{}", 503, "pointer.basic", "choice", "true",
+            "A", "", "题", "false", "回答错误", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+        self.assertIn("未提供标准答案", result["reply"])
 
     def test_mistake_prompt_supports_brief_error_description(self):
         node = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == "llm_extract")
@@ -187,6 +261,26 @@ class TestWorkflowCode(unittest.TestCase):
         cleared_all = node_main("goal_update")(json.dumps(
             {"action": "clear", "knowledge_id": ""}), goals)
         self.assertEqual(json.loads(cleared_all["new_goals"]), [])
+
+    def test_goal_dates_use_utc_plus_eight(self):
+        deadline = datetime(2026, 1, 1, 16, 30, tzinfo=timezone.utc).timestamp()
+        goals = json.dumps([{"knowledge_id": "pointer.basic", "target_score": 80,
+                             "deadline_ts": deadline, "created_ts": deadline - 86400}])
+        view = node_main("goal_update")(json.dumps({"action": "view"}), goals)
+        self.assertIn("2026-01-02", view["reply"])
+        report = node_main("mastery_report")("[]", "[]", goals)
+        self.assertIn("2026-01-02", report["reply"])
+
+    def test_unevaluated_goal_reply_is_not_repetitive(self):
+        goals = json.dumps([{"knowledge_id": "pointer.dangling", "target_score": 75,
+                             "deadline_ts": time.time() + 86400, "created_ts": time.time()}])
+        result = node_main("mastery_report")("[]", "[]", goals)
+        self.assertIn("尚未评估，目标", result["reply"])
+        self.assertNotIn("当前未评估", result["reply"])
+        self.assertNotIn("待评估", result["reply"])
+        report = json.loads(result["report_json"])
+        self.assertEqual(report["goals"][0]["status"], "未评估")
+        self.assertIsNone(report["goals"][0]["current_score"])
 
     def test_goal_rejects_invalid_input(self):
         unknown = node_main("goal_update")(json.dumps(

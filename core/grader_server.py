@@ -18,6 +18,17 @@ import grader
 CORE_DIR = os.path.dirname(os.path.abspath(__file__))
 MAX_BODY_BYTES = 1024 * 1024
 MAX_CODE_CHARS = 200_000
+ERROR_STATUSES = {
+    "judge_unavailable": 503,
+    "sandbox_unavailable": 503,
+    "judge_timeout": 504,
+    "sandbox_error": 502,
+    "invalid_judge_response": 502,
+}
+
+
+def grade_status(result):
+    return ERROR_STATUSES.get(result.get("error_type"), 200)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -80,7 +91,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(413, {"error": "代码超过 200000 字符限制"})
             return
         if t == "compile_check":
-            self._send(200, grader.grade_compile(code, CORE_DIR))
+            result = grader.grade_compile(code, CORE_DIR)
+            self._send(grade_status(result), result)
             return
         cases = req.get("cases")
         if cases is None:
@@ -96,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
         compare = "tokens" if t == "output_predict" else "strict"
         res = grader.grade_code(code, cases, CORE_DIR, compare)
         res["level"] = {"output_predict": "L2", "fill_blank": "L3", "programming": "L4"}[t]
-        self._send(200, res)
+        self._send(grade_status(res), res)
 
     def log_message(self, fmt, *args):
         pass

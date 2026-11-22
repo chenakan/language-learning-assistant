@@ -944,7 +944,7 @@ workflow:
           \ = dist.get(k, 0) + 1\n        if dist:\n            lines.append(\"\\\
           n错题分布（共 \" + str(len(ms)) + \" 条）：\")\n            for k, c in sorted(dist.items(),\
           \ key=lambda x: -x[1]):\n                lines.append(\"  \" + k + \"：\"\
-          \ + str(c) + \" 条\")\n        lines.append(\"\")\n    lines.append(\"🎯 学习目标\")\n    if not goal_reports:\n        lines.append(\"  尚未设置。可说：我要在一周内把指针基础学到80分。\")\n    for g in goal_reports:\n        current_text = \"未评估\" if g[\"current_score\"] is None else str(g[\"current_score\"]) + \"分\"\n        gap_text = \"待评估\" if g[\"gap\"] is None else \"差\" + str(g[\"gap\"]) + \"分\"\n        deadline_text = time.strftime(\"%Y-%m-%d\", time.localtime(g[\"deadline_ts\"]))\n        lines.append(\"  \" + g[\"knowledge_id\"] + \"：当前\" + current_text + \" / 目标\" + str(g[\"target_score\"]) + \"分，\" + gap_text + \"，\" + g[\"status\"] + \"（截止\" + deadline_text + \"）\")\n    lines.append(\"\")\n    lines.append(\"📈 近7天趋势\")\n    recent_text = \"暂无记录\" if recent_accuracy is None else str(recent_accuracy) + \"%\"\n    previous_text = \"暂无记录\" if previous_accuracy is None else str(previous_accuracy) + \"%\"\n    change_text = \"暂无可比数据\" if trend_change is None else (\"+\" if trend_change > 0 else \"\") + str(trend_change) + \"个百分点\"\n    lines.append(\"  最近7天正确率：\" + recent_text + \"；此前7天：\" + previous_text + \"；变化：\" + change_text)\n    report = {\"generated_ts\": now, \"storage_scope\": \"conversation\", \"total_attempts\": len(rs), \"correct_attempts\": sum(1 for r in rs if r.get(\"correct\")), \"mastery\": mastery, \"weak_points\": weak_points, \"mistake_distribution\": dist, \"goals\": goal_reports, \"trend\": {\"recent_7d_accuracy\": recent_accuracy, \"previous_7d_accuracy\": previous_accuracy, \"change\": trend_change}}\n    lines.append(\"\\n总作答 \" + str(len(rs)) +\
+          \ + str(c) + \" 条\")\n        lines.append(\"\")\n    lines.append(\"🎯 学习目标\")\n    if not goal_reports:\n        lines.append(\"  尚未设置。可说：我要在一周内把指针基础学到80分。\")\n    for g in goal_reports:\n        deadline_text = time.strftime(\"%Y-%m-%d\", time.gmtime(g[\"deadline_ts\"] + 8 * 3600))\n        if g[\"current_score\"] is None:\n            lines.append(\"  \" + g[\"knowledge_id\"] + \"：尚未评估，目标\" + str(g[\"target_score\"]) + \"分（截止\" + deadline_text + \"）；先完成相关练习后再查看差距。\")\n            continue\n        current_text = str(g[\"current_score\"]) + \"分\"\n        gap_text = \"差\" + str(g[\"gap\"]) + \"分\"\n        lines.append(\"  \" + g[\"knowledge_id\"] + \"：当前\" + current_text + \" / 目标\" + str(g[\"target_score\"]) + \"分，\" + gap_text + \"，\" + g[\"status\"] + \"（截止\" + deadline_text + \"）\")\n    lines.append(\"\")\n    lines.append(\"📈 近7天趋势\")\n    recent_text = \"暂无记录\" if recent_accuracy is None else str(recent_accuracy) + \"%\"\n    previous_text = \"暂无记录\" if previous_accuracy is None else str(previous_accuracy) + \"%\"\n    change_text = \"暂无可比数据\" if trend_change is None else (\"+\" if trend_change > 0 else \"\") + str(trend_change) + \"个百分点\"\n    lines.append(\"  最近7天正确率：\" + recent_text + \"；此前7天：\" + previous_text + \"；变化：\" + change_text)\n    report = {\"generated_ts\": now, \"storage_scope\": \"conversation\", \"total_attempts\": len(rs), \"correct_attempts\": sum(1 for r in rs if r.get(\"correct\")), \"mastery\": mastery, \"weak_points\": weak_points, \"mistake_distribution\": dist, \"goals\": goal_reports, \"trend\": {\"recent_7d_accuracy\": recent_accuracy, \"previous_7d_accuracy\": previous_accuracy, \"change\": trend_change}}\n    lines.append(\"\\n总作答 \" + str(len(rs)) +\
           \ \" 次。建议：针对薄弱点说“出几道练习题”。\")\n    reply = \"\\n\".join(lines)\n    response = {\"type\": \"learning_report\", \"version\": 1, \"reply\": reply, \"report\": report}\n    return {\"reply\": reply, \"report_json\": json.dumps(report, ensure_ascii=False), \"response_json\": json.dumps(response, ensure_ascii=False)}"
         code_language: python3
         outputs:
@@ -1093,9 +1093,7 @@ workflow:
           \ if cm else fix_nl(codec)\n        body = {\"type\": \"output_predict\"\
           , \"code\": codec, \"expected\": sa}\n        return dict(base, body=json.dumps(body,\
           \ ensure_ascii=False), ptype=\"output_predict\", l1_correct=\"\", l1_feedback=\"\
-          \")\n    body = {\"type\": \"compile_check\", \"code\": fix_nl(codec or\
-          \ sa)}\n    return dict(base, body=json.dumps(body, ensure_ascii=False),\
-          \ ptype=\"programming\", l1_correct=\"\", l1_feedback=\"\")"
+          \")\n    cases = q.get(\"cases\")\n    valid_cases = isinstance(cases, list) and 1 <= len(cases) <= 20 and all(isinstance(tc, dict) and isinstance(tc.get(\"input\", \"\"), str) and isinstance(tc.get(\"expected\", \"\"), str) for tc in cases)\n    if qtype in (\"programming\", \"fill_blank\") and valid_cases:\n        body = {\"type\": qtype, \"code\": fix_nl(codec or sa), \"cases\": cases}\n        return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=qtype, l1_correct=\"\", l1_feedback=\"\")\n    body = {\"type\": \"compile_check\", \"code\": fix_nl(codec or sa)}\n    return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=\"compile_check\", l1_correct=\"\", l1_feedback=\"\")"
         code_language: python3
         outputs:
           body:
@@ -1169,7 +1167,7 @@ workflow:
         selected: false
         timeout:
           connect: 10
-          read: 60
+          read: 150
           write: 10
         title: gcc 沙箱判题
         type: http-request
@@ -1201,17 +1199,9 @@ workflow:
           correct\"): num += w\n        return None if den == 0 else round(num / den\
           \ * 100, 1)\n    if matched != \"true\":\n        return {\"reply\": l1_feedback\
           \ or \"请先让我出题，再回复你的答案。\", \"new_records\": json.dumps(rs, ensure_ascii=False),\
-          \ \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    correct = None\n\
+          \ \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if ptype == \"choice\" and not correct_answer.strip():\n        return {\"reply\": \"判题配置错误：未提供标准答案，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    correct = None\n\
           \    feedback = \"\"\n    try:\n        resp = json.loads(http_body or \"\
-          {}\")\n    except Exception:\n        resp = {}\n    if status == 200 and\
-          \ \"correct\" in resp:\n        correct = bool(resp.get(\"correct\"))\n\
-          \        feedback = str(resp.get(\"feedback\", \"\"))\n        detail = resp.get(\"detail\", {})\n        if ptype == \"output_predict\" and isinstance(detail, dict) and detail.get(\"compile_ok\") is False:\n            correct = None\n            feedback = \"题目代码未通过编译，本次不计成绩。请重新出题后再作答。\"\n    elif ptype ==\
-          \ \"choice\" and l1_correct in (\"true\", \"false\"):\n        correct =\
-          \ l1_correct == \"true\"\n        feedback = l1_feedback + \"（本地判题）\"\n\
-          \    else:\n        feedback = \"判题服务暂时不可用 \U0001F625 选择题可本地判，代码判题请稍后重试。\"\
-          \n    if correct is None or knowledge_id not in WL:\n        return {\"\
-          reply\": feedback, \"new_records\": json.dumps(rs, ensure_ascii=False),\
-          \ \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    before = score(knowledge_id)\n\
+          {}\")\n    except Exception:\n        resp = {}\n    if status == 200 and isinstance(resp, dict) and resp:\n        feedback = str(resp.get(\"feedback\", \"\"))\n        if ptype == \"compile_check\" or resp.get(\"evaluated\") is False or resp.get(\"error_type\") in (\"judge_unavailable\", \"sandbox_unavailable\", \"judge_timeout\", \"sandbox_error\", \"invalid_judge_response\"):\n            correct = None\n        elif type(resp.get(\"correct\")) is bool:\n            correct = resp[\"correct\"]\n        else:\n            feedback = \"判题服务返回了无法识别的结果，本次不计成绩。\"\n        detail = resp.get(\"detail\", {})\n        if ptype == \"output_predict\" and isinstance(detail, dict) and detail.get(\"compile_ok\") is False:\n            correct = None\n            feedback = \"题目代码未通过编译，本次不计成绩。请重新出题后再作答。\"\n    elif ptype == \"choice\" and l1_correct in (\"true\", \"false\"):\n        correct = l1_correct == \"true\"\n        feedback = l1_feedback + \"（本地判题）\"\n    else:\n        feedback = \"判题服务暂时不可用，选择题可本地判，代码判题请稍后重试。\"\n    if correct is None:\n        if not feedback:\n            feedback = \"本次未完成判题，请稍后重试。\"\n        if \"不计成绩\" not in feedback:\n            feedback += \"\\n本次不计成绩，不会写入错题本。\"\n        return {\"reply\": feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if knowledge_id not in WL:\n        return {\"reply\": feedback + \"\\n知识点未识别，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    before = score(knowledge_id)\n\
           \    rs.append({\"knowledge_id\": knowledge_id, \"correct\": correct, \"\
           ts\": now})\n    after = score(knowledge_id)\n    b = \"未评估\" if before\
           \ is None else str(before)\n    a = \"未评估\" if after is None else str(after)\n\
@@ -1550,7 +1540,7 @@ workflow:
                       return {"reply": "你还没有学习目标。可说：我要在一周内把指针基础学到80分。", "new_goals": keep}
                   lines = ["🎯 你的学习目标（共 " + str(len(goals)) + " 个）："]
                   for g in goals:
-                      deadline = time.strftime("%Y-%m-%d", time.localtime(float(g.get("deadline_ts", 0))))
+                      deadline = time.strftime("%Y-%m-%d", time.gmtime(float(g.get("deadline_ts", 0)) + 8 * 3600))
                       lines.append("- " + str(g.get("knowledge_id")) + "：目标 " + str(g.get("target_score")) + " 分，截止 " + deadline)
                   lines.append("说“生成学习报告”查看当前差距，或说“清除全部学习目标”重新规划。")
                   return {"reply": "\n".join(lines), "new_goals": keep}
@@ -1574,7 +1564,7 @@ workflow:
               now = time.time()
               goals = [g for g in goals if g.get("knowledge_id") != kid]
               goals.append({"knowledge_id": kid, "target_score": target, "deadline_ts": now + days * 86400.0, "created_ts": now})
-              reply = "🎯 已保存学习目标\n知识点：" + kid + "\n目标分数：" + str(target) + "\n完成期限：" + str(days) + " 天（截止 " + time.strftime("%Y-%m-%d", time.localtime(now + days * 86400.0)) + "）\n未完成目标会优先进入针对性练习；说“生成学习报告”可查看差距。"
+              reply = "🎯 已保存学习目标\n知识点：" + kid + "\n目标分数：" + str(target) + "\n完成期限：" + str(days) + " 天（截止 " + time.strftime("%Y-%m-%d", time.gmtime(now + days * 86400.0 + 8 * 3600)) + "）\n未完成目标会优先进入针对性练习；说“生成学习报告”可查看差距。"
               return {"reply": reply, "new_goals": json.dumps(goals, ensure_ascii=False)}
         code_language: python3
         outputs:
