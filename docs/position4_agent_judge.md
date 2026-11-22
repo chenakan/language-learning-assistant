@@ -1,6 +1,6 @@
 # C语言学习辅导AI助教（4号位交付 · Dify 工作流 + 判题沙箱）
 
-基于本地 Dify（1.19.0，Docker 自托管）编排的单智能体 Chatflow，实现《学习辅导AI助教-详细实施方案》§2.2 / §9.4 的 4号位职责：意图识别 → 选工具 → 校验 → 执行 → 组织回复，含分级判题器（§8.5）、掌握度实算（§8.4）、学习目标、学习报告、多轮记忆与异常兜底。学习报告同时输出可读文本与 `report_json`，供五号位报告页复用真实数据。
+基于本地 Dify（1.19.0，Docker 自托管）编排的单智能体 Chatflow，实现《学习辅导AI助教-详细实施方案》§2.2 / §9.4 的 4号位职责：意图识别 → 选工具 → 校验 → 执行 → 组织回复，含分级判题器（§8.5）、掌握度实算（§8.4）、学习目标、学习报告、多轮记忆与异常兜底。学习报告最终回复为统一 JSON，内含可读文本 `reply` 与结构化 `report`，供五号位报告页直接解析复用。
 
 > **交付边界**：本包是 Dify Chatflow 实现，不是原总方案中的 Streamlit + SQLite 完整网页。错题、作答、练习和学习目标保存在当前 Dify 会话变量中，不等于跨会话数据库持久化；合入团队总仓库前，需由 1 号位与 5 号位确认最终界面及持久化集成方式。
 
@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（14 项，其中 9 项需 Docker；含死循环、非零退出、网络隔离与纯编译检查） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（16 项，需 PyYAML，无需 Docker；含目标、报告、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（17 项，需 PyYAML，无需 Docker；含目标、报告、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -79,7 +79,7 @@ python core/grader_server.py
 | 学习目标 | `我要在一周内把指针基础学到80分` | 保存 pointer.basic / 80 分 / 7 天目标；`查看我的学习目标` 可复查，`清除全部学习目标` 可清空 |
 | 练习生成 | `出几道练习题` | 未完成的 target_score 目标优先进入出题；3 道题且**答案不公布** |
 | 作答判题 | `第1题选B` / `第3题输出123` | L1 精确匹配 / gcc 沙箱实测；答对加分、答错自动入错题本 |
-| 学习报告 | `生成我的学习报告` | 实算目标差距、各知识点掌握度、近 7 天趋势、薄弱点（<60 分）和错题分布 |
+| 学习报告 | `生成我的学习报告` | 最终 `answer` 为可解析 JSON；实算目标差距、各知识点掌握度、近 7 天趋势、薄弱点（<60 分）和错题分布 |
 | 护栏拒答 | `帮我写一首情诗` | 礼貌拒答并引导回 C 语言 |
 
 ## 架构速览
@@ -88,7 +88,7 @@ python core/grader_server.py
 ① 知识库检索 → 问答 LLM → 回复；
 ② 错题抽取 LLM → Python 白名单校验 → 暂存会话变量 → 确认卡片；
 ③ 薄弱点与未完成目标排序 → 出题 LLM → Python 质检（隐藏答案、还原代码换行）→ 保存练习 → 练习列表；
-④ 学习报告实算（Python，非 LLM）→ 目标差距 + 掌握度 + 7 日趋势 + 错题分布 + `report_json`；
+④ 学习报告实算（Python，非 LLM）→ 目标差距 + 掌握度 + 7 日趋势 + 错题分布 → 最终输出 `response_json`；
 ⑤ 判题抽取 LLM → 判题准备（L1 本地兜底）→ HTTP 调 gcc 沙箱 → 结果+记录落库 → 回复；
 ⑥ 确认入库（Python）→ 落库错题与记录 → 回复；
 ⑦ 非学科话题 → 护栏拒答；
@@ -98,7 +98,76 @@ python core/grader_server.py
 **知识点 ID 对齐**：DSL 白名单覆盖团队规划的 39 个 ID。本 PR 仅新增 `data/knowledge/chapter6.md` 的 8 个指针与内存 ID：pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free / pointer.null / pointer.const / pointer.string / memory.realloc；其余 ID 由团队 `data/knowledge/` 的对应分章提供。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队合入后应核对各分章实际 ID；若其他章节使用不同命名，须先统一团队数据与 DSL，不能用重复汇总文件掩盖冲突。
 
 **多轮记忆**：5 个会话变量 `records`（作答记录）/ `mistakes`（错题本）/ `pending_mistake`（待确认错题）/ `last_practice`（最近练习含答案）/ `learning_goals`（学习目标），由变量赋值节点持久化，练习、判题、目标与报告直接读真实记录。
-**四号位 → 五号位数据契约**：`learning_goals` 是 JSON 数组，每项为 `{"knowledge_id":"pointer.basic","target_score":80,"deadline_ts":时间戳,"created_ts":时间戳}`；同一知识点再次设置会更新原目标。学习报告节点的 `report_json` 为 JSON 字符串，包含 `generated_ts`、`storage_scope`、`total_attempts`、`correct_attempts`、`mastery`、`weak_points`、`mistake_distribution`、`goals`、`trend`。`goals[]` 含 `current_score / target_score / gap / deadline_ts / status`；`trend` 含最近 7 天、此前 7 天正确率及百分点变化。五号位报告页应复用这些字段，不另算一套掌握度。
+**学习目标内部存储**：`learning_goals` 是 JSON 数组，每项为 `{"knowledge_id":"pointer.basic","target_score":80,"deadline_ts":时间戳,"created_ts":时间戳}`；同一知识点再次设置会更新原目标。该变量仅供工作流内部使用，五号位不直接读取。
+
+### 四号位 → 五号位学习报告响应契约（v1）
+
+学习报告分支成功执行时，最终 Answer 节点输出 `mastery_report.response_json`，因此 Dify 对话响应的完整 `answer` 是一个 JSON 文本。五号位在流式响应结束后对完整 `answer` 做一次 JSON 解析，取得 `reply` 和 `report`；`report` 已经是对象，不需要再次解析。其他意图的 `answer` 仍是普通文本。旧 `report_json` 仅保留为工作流内部兼容输出，不是五号位取数入口。
+
+```json
+{
+  "type": "learning_report",
+  "version": 1,
+  "reply": "学习报告（可读文本）",
+  "report": {
+    "generated_ts": 1763856000.0,
+    "storage_scope": "conversation",
+    "total_attempts": 2,
+    "correct_attempts": 1,
+    "mastery": [
+      {"knowledge_id": "pointer.basic", "score": 50.0}
+    ],
+    "weak_points": [
+      {"knowledge_id": "pointer.basic", "score": 50.0}
+    ],
+    "mistake_distribution": {"pointer.basic": 1},
+    "goals": [
+      {
+        "knowledge_id": "pointer.basic",
+        "current_score": 50.0,
+        "target_score": 80.0,
+        "gap": 30.0,
+        "deadline_ts": 1764115200.0,
+        "status": "进行中"
+      }
+    ],
+    "trend": {
+      "recent_7d_accuracy": 50.0,
+      "previous_7d_accuracy": null,
+      "change": null
+    }
+  }
+}
+```
+
+| 字段路径 | JSON 类型 | 准确含义与空值规则 |
+|---|---|---|
+| `type` | string | 固定为 `learning_report`，前端先据此识别报告响应。 |
+| `version` | number（整数） | 当前固定为 `1`；后续不兼容变更应提升版本。 |
+| `reply` | string | 原有可读学习报告，可含 Markdown 换行；不是 JSON 代码块。 |
+| `report` | object | 始终存在，包含下列全部字段。 |
+| `report.generated_ts` | number | 报告生成时间，Unix 秒时间戳，可带小数；JavaScript 转日期时乘 1000。 |
+| `report.storage_scope` | string | 当前固定为 `conversation`，表示数据仅来自当前 Dify 会话。 |
+| `report.total_attempts` | number（整数） | 当前会话纳入统计的作答记录数，空报告为 `0`。 |
+| `report.correct_attempts` | number（整数） | 其中正确记录数，空报告为 `0`。 |
+| `report.mastery` | array | 只包含有作答记录的知识点；按分数升序。未评估知识点不占数组项。 |
+| `report.mastery[].knowledge_id` | string | 工作流白名单中的知识点 ID。 |
+| `report.mastery[].score` | number | 时间衰减加权掌握度，范围 0–100，保留 1 位小数。 |
+| `report.weak_points` | array | 从 `mastery` 中选取低于 60 分的知识点，最多 5 项；元素结构与 `mastery[]` 相同，空报告为 `[]`。 |
+| `report.mistake_distribution` | object | 动态键值对象；键为知识点 ID 或 `未归类`，值为错题条数（整数），空报告为 `{}`。 |
+| `report.goals` | array | 当前有效学习目标报告，顺序与内部目标列表一致，空报告为 `[]`。 |
+| `report.goals[].knowledge_id` | string | 目标知识点 ID。 |
+| `report.goals[].current_score` | number 或 null | 当前掌握度；该知识点没有作答记录时为 `null`。 |
+| `report.goals[].target_score` | number | 目标分数，范围 1–100。 |
+| `report.goals[].gap` | number 或 null | 距目标还差多少分，最低为 0；未评估时为 `null`。 |
+| `report.goals[].deadline_ts` | number | 目标截止时间，Unix 秒时间戳；JavaScript 转日期时乘 1000。 |
+| `report.goals[].status` | string | 仅可能为 `未评估`、`已达成`、`已逾期`、`进行中`。 |
+| `report.trend` | object | 始终存在，包含下列 3 个字段。 |
+| `report.trend.recent_7d_accuracy` | number 或 null | 最近 7 天普通正确率，单位 %；该窗口无记录时为 `null`。 |
+| `report.trend.previous_7d_accuracy` | number 或 null | 此前 7 天（第 7～14 天）普通正确率，单位 %；该窗口无记录时为 `null`。 |
+| `report.trend.change` | number 或 null | 最近 7 天减此前 7 天，单位为百分点；任一窗口无记录时为 `null`。 |
+
+空报告时，`total_attempts=0`、`correct_attempts=0`、`mastery=[]`、`weak_points=[]`、`mistake_distribution={}`、`goals=[]`，`trend` 的三个字段全部为 `null`。前端应校验 `type` 和 `version`；JSON 解析失败或工作流未成功执行时按服务异常处理，不要把其他意图的普通文本当成报告。五号位报告页直接复用上述字段，不另算一套掌握度；如需跨会话历史，必须另接持久化后端。
 **掌握度（§8.4）**：掌握度 = 近期作答加权正确率 × 100，权重 = 0.5^(距今天数/7)；新错题计一次错误作答；无记录 = "未评估"；低于 60 分列为薄弱点。未完成目标优先进入薄弱点排序，达到 `target_score` 后不再因该目标强制优先。算法只保留 DSL 节点内这一套实现，回归测试直接执行节点代码，避免独立副本与线上逻辑不一致。
 **异常兜底**：JSON 解析失败降级追问；目标知识点必须在 39 ID 白名单内，分数限 1–100、期限限 1–365 天；判题服务不可达时选择题走本地 L1；沙箱超时/编译错误都有友好提示，不会崩溃。
 
@@ -109,5 +178,5 @@ python core/grader_server.py
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
 python tests/test_grader.py -v        # 14 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 16 项 DSL 代码节点测试（无需 Docker）
+python tests/test_workflow_code.py -v # 17 项 DSL 代码节点测试（无需 Docker）
 ```

@@ -151,6 +151,49 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("🎯 学习目标", result["reply"])
         self.assertIn("📈 近7天趋势", result["reply"])
 
+    def test_learning_report_response_envelope_contract(self):
+        now = time.time()
+        records = json.dumps([
+            {"knowledge_id": "pointer.basic", "correct": True, "ts": now},
+            {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
+        ])
+        mistakes = json.dumps([{"knowledge_id": "pointer.basic"}])
+        goals = json.dumps([{"knowledge_id": "pointer.basic", "target_score": 80,
+                             "deadline_ts": now + 86400, "created_ts": now}])
+        result = node_main("mastery_report")(records, mistakes, goals)
+        payload = json.loads(result["response_json"])
+        self.assertEqual(set(payload), {"type", "version", "reply", "report"})
+        self.assertEqual(payload["type"], "learning_report")
+        self.assertEqual(payload["version"], 1)
+        self.assertEqual(payload["reply"], result["reply"])
+        report = payload["report"]
+        self.assertEqual(report, json.loads(result["report_json"]))
+        self.assertEqual(set(report), {
+            "generated_ts", "storage_scope", "total_attempts", "correct_attempts",
+            "mastery", "weak_points", "mistake_distribution", "goals", "trend",
+        })
+        self.assertIsInstance(report["generated_ts"], float)
+        self.assertEqual(report["storage_scope"], "conversation")
+        self.assertEqual(report["total_attempts"], 2)
+        self.assertEqual(report["correct_attempts"], 1)
+        self.assertEqual(report["mastery"], [{"knowledge_id": "pointer.basic", "score": 50.0}])
+        self.assertEqual(report["weak_points"], report["mastery"])
+        self.assertEqual(report["mistake_distribution"], {"pointer.basic": 1})
+        goal = report["goals"][0]
+        self.assertEqual(set(goal), {
+            "knowledge_id", "current_score", "target_score", "gap", "deadline_ts", "status",
+        })
+        self.assertEqual(goal["current_score"], 50.0)
+        self.assertEqual(goal["target_score"], 80.0)
+        self.assertEqual(goal["gap"], 30.0)
+        self.assertIsInstance(goal["deadline_ts"], float)
+        self.assertEqual(goal["status"], "进行中")
+        self.assertEqual(report["trend"], {
+            "recent_7d_accuracy": 50.0,
+            "previous_7d_accuracy": None,
+            "change": None,
+        })
+
     def test_learning_report_uses_seven_day_time_decay(self):
         now = time.time()
         records = json.dumps([
@@ -175,9 +218,18 @@ class TestWorkflowCode(unittest.TestCase):
     def test_empty_learning_report_is_structured(self):
         result = node_main("mastery_report")("[]", "[]", "[]")
         report = json.loads(result["report_json"])
+        self.assertEqual(json.loads(result["response_json"])["report"], report)
         self.assertEqual(report["total_attempts"], 0)
+        self.assertEqual(report["correct_attempts"], 0)
         self.assertEqual(report["mastery"], [])
+        self.assertEqual(report["weak_points"], [])
+        self.assertEqual(report["mistake_distribution"], {})
         self.assertEqual(report["goals"], [])
+        self.assertEqual(report["trend"], {
+            "recent_7d_accuracy": None,
+            "previous_7d_accuracy": None,
+            "change": None,
+        })
         self.assertIn("未评估", result["reply"])
 
     def test_learning_goal_graph_and_report_contract(self):
@@ -191,6 +243,9 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("learning_goals", variables)
         report_node = next(n for n in graph["nodes"] if n["id"] == "mastery_report")
         self.assertIn("report_json", report_node["data"]["outputs"])
+        self.assertIn("response_json", report_node["data"]["outputs"])
+        answer_node = next(n for n in graph["nodes"] if n["id"] == "ans_progress")
+        self.assertEqual(answer_node["data"]["answer"], "{{#mastery_report.response_json#}}")
 
 
 if __name__ == "__main__":

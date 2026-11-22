@@ -940,13 +940,16 @@ workflow:
           n错题分布（共 \" + str(len(ms)) + \" 条）：\")\n            for k, c in sorted(dist.items(),\
           \ key=lambda x: -x[1]):\n                lines.append(\"  \" + k + \"：\"\
           \ + str(c) + \" 条\")\n        lines.append(\"\")\n    lines.append(\"🎯 学习目标\")\n    if not goal_reports:\n        lines.append(\"  尚未设置。可说：我要在一周内把指针基础学到80分。\")\n    for g in goal_reports:\n        current_text = \"未评估\" if g[\"current_score\"] is None else str(g[\"current_score\"]) + \"分\"\n        gap_text = \"待评估\" if g[\"gap\"] is None else \"差\" + str(g[\"gap\"]) + \"分\"\n        deadline_text = time.strftime(\"%Y-%m-%d\", time.localtime(g[\"deadline_ts\"]))\n        lines.append(\"  \" + g[\"knowledge_id\"] + \"：当前\" + current_text + \" / 目标\" + str(g[\"target_score\"]) + \"分，\" + gap_text + \"，\" + g[\"status\"] + \"（截止\" + deadline_text + \"）\")\n    lines.append(\"\")\n    lines.append(\"📈 近7天趋势\")\n    recent_text = \"暂无记录\" if recent_accuracy is None else str(recent_accuracy) + \"%\"\n    previous_text = \"暂无记录\" if previous_accuracy is None else str(previous_accuracy) + \"%\"\n    change_text = \"暂无可比数据\" if trend_change is None else (\"+\" if trend_change > 0 else \"\") + str(trend_change) + \"个百分点\"\n    lines.append(\"  最近7天正确率：\" + recent_text + \"；此前7天：\" + previous_text + \"；变化：\" + change_text)\n    report = {\"generated_ts\": now, \"storage_scope\": \"conversation\", \"total_attempts\": len(rs), \"correct_attempts\": sum(1 for r in rs if r.get(\"correct\")), \"mastery\": mastery, \"weak_points\": weak_points, \"mistake_distribution\": dist, \"goals\": goal_reports, \"trend\": {\"recent_7d_accuracy\": recent_accuracy, \"previous_7d_accuracy\": previous_accuracy, \"change\": trend_change}}\n    lines.append(\"\\n总作答 \" + str(len(rs)) +\
-          \ \" 次。建议：针对薄弱点说“出几道练习题”。\")\n    return {\"reply\": \"\\n\".join(lines), \"report_json\": json.dumps(report, ensure_ascii=False)}"
+          \ \" 次。建议：针对薄弱点说“出几道练习题”。\")\n    reply = \"\\n\".join(lines)\n    response = {\"type\": \"learning_report\", \"version\": 1, \"reply\": reply, \"report\": report}\n    return {\"reply\": reply, \"report_json\": json.dumps(report, ensure_ascii=False), \"response_json\": json.dumps(response, ensure_ascii=False)}"
         code_language: python3
         outputs:
           reply:
             children: null
             type: string
           report_json:
+            children: null
+            type: string
+          response_json:
             children: null
             type: string
         selected: false
@@ -971,7 +974,7 @@ workflow:
         y: 680
       type: custom
     - data:
-        answer: '{{#mastery_report.reply#}}'
+        answer: '{{#mastery_report.response_json#}}'
         selected: false
         title: 回复·学习报告
         type: answer
