@@ -1377,6 +1377,27 @@ services:
           cpus: "4.0"
           memory: 6G
 
+  # 前端：五号位 Streamlit 四页面（学习目标 / 智能答疑 / 练习判题 / 学习报告）
+  # 调用 Dify 应用 API，容器内用服务名 nginx 访问，不依赖宿主机端口
+  streamlit:
+    build:
+      context: ..
+      dockerfile: Dockerfile.frontend
+    image: c-tutor-frontend:1.0
+    environment:
+      - DIFY_BASE_URL=http://nginx/v1
+      - DIFY_API_KEY=${DIFY_API_KEY:-}
+      - DIFY_USER=student-demo
+      - USE_MOCK=${USE_MOCK:-1}
+    ports:
+      - "${EXPOSE_STREAMLIT_PORT:-8501}:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - default
+    restart: always
+
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
   ssrf_proxy_network:
