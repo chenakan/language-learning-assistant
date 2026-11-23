@@ -76,6 +76,17 @@ def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None) -
         json=payload,
         timeout=TIMEOUT,
     )
+    # 会话失效（被清理 / 工作流重新发布）时 Dify 返回 4xx：
+    # 丢弃旧 conversation_id，用新会话重试一次，避免页面直接报错。
+    if resp.status_code in (400, 404) and payload.get("conversation_id"):
+        reset_conversation()
+        payload["conversation_id"] = ""
+        resp = requests.post(
+            f"{DIFY_BASE_URL}/chat-messages",
+            headers=headers,
+            json=payload,
+            timeout=TIMEOUT,
+        )
     resp.raise_for_status()
     data = resp.json()
     save_conversation_id(data.get("conversation_id", "") or "")
@@ -83,16 +94,28 @@ def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None) -
 
 
 def get_conversation_id() -> str:
-    """取当前保存的 Dify 会话 ID（每个浏览器会话对应一条 Dify 会话）。"""
+    """取当前保存的 Dify 会话 ID。
+
+    三级回退：session_state → URL 查询参数 ?cid= → 模块级兜底。
+    写入 URL 是为了让「刷新 / 重新进入页面」仍能接上同一条 Dify 会话，
+    否则每次进页面都是新会话，错题本、掌握度等会话变量会全部变空。
+    """
     try:
         import streamlit as st
-        return st.session_state.get("dify_conversation_id", "") or ""
+        cid = st.session_state.get("dify_conversation_id", "")
+        if cid:
+            return cid
+        cid = str(st.query_params.get("cid", "") or "")
+        if cid:
+            st.session_state["dify_conversation_id"] = cid
+            return cid
+        return ""
     except Exception:
         return _module_conversation_id
 
 
 def save_conversation_id(conversation_id: str) -> None:
-    """保存 Dify 返回的 conversation_id，后续调用沿用同一会话。"""
+    """保存 Dify 返回的 conversation_id：内存 + session_state + URL 三处同写。"""
     global _module_conversation_id
     if not conversation_id:
         return
@@ -100,6 +123,10 @@ def save_conversation_id(conversation_id: str) -> None:
     try:
         import streamlit as st
         st.session_state["dify_conversation_id"] = conversation_id
+        # 注意：不在请求过程中直接改 URL——st.query_params 赋值会触发 rerun，
+        # 会把正在渲染的回答打断。这里只挂标记，由页面顶部的
+        # sync_conversation_to_url() 统一写入。
+        st.session_state["_cid_pending"] = conversation_id
     except Exception:
         pass
 
@@ -111,8 +138,83 @@ def reset_conversation() -> None:
     try:
         import streamlit as st
         st.session_state.pop("dify_conversation_id", None)
+        st.session_state["_cid_clear"] = True
     except Exception:
         pass
+
+
+def sync_conversation_to_url() -> None:
+    """把待同步的会话 ID 写入 URL（每个页面顶部、渲染前调用一次）。
+
+    放在页面顶部是为了让 st.query_params 赋值触发的 rerun 发生在
+    消息写入 session_state 之后，不会打断正在生成的回答。
+    """
+    try:
+        import streamlit as st
+    except Exception:
+        return
+    try:
+        if st.session_state.pop("_cid_clear", False):
+            if "cid" in st.query_params:
+                del st.query_params["cid"]
+            return
+        cid = st.session_state.pop("_cid_pending", None)
+        if cid and str(st.query_params.get("cid", "")) != cid:
+            st.query_params["cid"] = cid
+    except Exception:
+        pass
+
+
+def fetch_history(limit: int = 20) -> list:
+    """拉取当前 Dify 会话的历史消息，用于刷新后恢复对话。
+
+    Dify 的 /messages 接口按会话返回消息列表；解析成页面用的
+    [{role, content, citations, followups, latency_ms, model}]。
+    任何异常都返回空列表，不影响页面正常使用。
+    """
+    if USE_MOCK or not DIFY_API_KEY:
+        return []
+    cid = get_conversation_id()
+    if not cid:
+        return []
+    try:
+        r = requests.get(
+            f"{DIFY_BASE_URL}/messages",
+            headers={"Authorization": f"Bearer {DIFY_API_KEY}"},
+            params={"conversation_id": cid, "user": DIFY_USER, "limit": limit},
+            timeout=15,
+        )
+        if r.status_code != 200:
+            return []
+        items = (r.json() or {}).get("data") or []
+    except Exception:
+        return []
+
+    msgs = []
+    for item in items:
+        q = str(item.get("query") or "").strip()
+        a = str(item.get("answer") or "").strip()
+        if q:
+            msgs.append({"role": "user", "content": q})
+        if a:
+            cites = []
+            for res in item.get("retriever_resources") or []:
+                content = str(res.get("content") or "").strip()
+                cites.append({
+                    "knowledge_id": _guess_knowledge_id(
+                        str(res.get("document_name") or ""), content),
+                    "title": res.get("document_name") or "知识库片段",
+                    "snippet": content[:120],
+                })
+            msgs.append({
+                "role": "assistant",
+                "content": a,
+                "citations": cites,
+                "followups": [],
+                "latency_ms": int(item.get("elapsed_time") or 0) or "-",
+                "model": "dify",
+            })
+    return msgs
 
 
 def _safe_json_loads(text: str):

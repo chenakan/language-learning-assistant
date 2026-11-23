@@ -38,6 +38,7 @@ from style import (
 
 st.set_page_config(page_title="学习报告", page_icon="📊", layout="wide")
 inject_css()
+api.sync_conversation_to_url()
 page_header("④ 学习报告", "章节雷达、知识点热力图、趋势、目标进度与成就——闭环的最终出口")
 demo_banner(api.USE_MOCK)
 state.init()
@@ -182,10 +183,14 @@ if report is None:
 if report_error and not api.USE_MOCK:
     st.warning(report_error)
 
+_scope = report.get("storage_scope", "conversation")
+_scope_cn = "本次会话" if _scope == "conversation" else _scope
+_cid = api.get_conversation_id()
 st.caption(
     f"报告生成时间：{_ts_to_date(report.get('generated_ts'))} · "
-    f"数据范围：{report.get('storage_scope', 'conversation')} · "
-    f"来源：{'Dify 工作流' if not api.USE_MOCK else '本地演示数据'}"
+    f"数据范围：{_scope_cn}"
+    + (f"（{_cid[-8:]}）" if _cid else "")
+    + f" · 来源：{'Dify 工作流' if not api.USE_MOCK else '本地演示数据'}"
 )
 
 # ---------- KPI ----------

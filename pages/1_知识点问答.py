@@ -13,13 +13,26 @@ from style import demo_banner, footer, inject_css, page_header, sidebar_brand
 
 st.set_page_config(page_title="知识点问答", page_icon="💬", layout="wide")
 inject_css()
+api.sync_conversation_to_url()
 page_header("① 知识点问答", "回答带代码示例与知识点引用；C 语言之外的问题自动拒答")
 demo_banner(api.USE_MOCK)
 state.init()
 sidebar_brand()
 
 if "msgs" not in st.session_state:
-    st.session_state.msgs = []
+    # 刷新 / 重新进入页面时，从 Dify 会话拉回历史消息；
+    # 会话 ID 已写入 URL（?cid=），所以同一条会话能接上。
+    st.session_state.msgs = api.fetch_history() if not api.USE_MOCK else []
+
+# 会话范围提示：数据只活在这一条 Dify 会话里，跨设备/清空后会重新开始
+_cid = api.get_conversation_id()
+if not api.USE_MOCK and _cid:
+    st.markdown(
+        f'<div class="hint" style="margin:-6px 0 10px">'
+        f'当前会话 <span class="tag">{_cid[-8:]}</span>'
+        "数据仅保存在本次会话；换设备或清空会话后将重新开始</div>",
+        unsafe_allow_html=True,
+    )
 
 
 def _render_followups(followups):

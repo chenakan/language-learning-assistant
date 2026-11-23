@@ -28,6 +28,7 @@ from style import COLORS, demo_banner, footer, inject_css, page_header, section_
 
 st.set_page_config(page_title="学习目标", page_icon="🎯", layout="wide")
 inject_css()
+api.sync_conversation_to_url()
 page_header("⑤ 学习目标", "设置目标 → 针对性练习 → 追踪进度——让学习有方向、有期限、有反馈")
 demo_banner(api.USE_MOCK)
 state.init()

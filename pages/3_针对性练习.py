@@ -18,6 +18,7 @@ from style import (
 
 st.set_page_config(page_title="针对性练习", page_icon="✍️", layout="wide")
 inject_css()
+api.sync_conversation_to_url()
 page_header("③ 针对性练习", "按掌握度推荐薄弱点；做错自动回流错题本并拉低掌握度")
 demo_banner(api.USE_MOCK)
 state.init()

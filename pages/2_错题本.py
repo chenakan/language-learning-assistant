@@ -19,6 +19,7 @@ from style import (
 
 st.set_page_config(page_title="错题本", page_icon="📕", layout="wide")
 inject_css()
+api.sync_conversation_to_url()
 page_header("② 错题本", "一句话或表单录入，AI 抽取归类 + 错误类型识别，确认后入库")
 demo_banner(api.USE_MOCK)
 state.init()

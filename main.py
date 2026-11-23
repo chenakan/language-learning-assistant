@@ -17,6 +17,7 @@ from style import (
 
 st.set_page_config(page_title="C Tutor · C 语言智能助教", page_icon="🧑‍🏫", layout="wide")
 inject_css()
+api.sync_conversation_to_url()
 state.init()
 sidebar_brand()
 
