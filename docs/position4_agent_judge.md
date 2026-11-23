@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（35 项，需 PyYAML，无需 Docker；含目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（38 项，需 PyYAML，无需 Docker；含43个标准ID契约、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -36,7 +36,7 @@ Dify 工作室 → 导入 DSL → 选择 `dify_dsl/c_language_tutor_agent.yml`�
 通义用户在 Dify 的模型供应商设置中安装通义插件并填入自己的 API Key；其他厂商在同一位置配置对应插件和 Key 即可。
 
 ### 3. 手动上传知识库数据（必做）
-1. 知识库 → 创建知识库 → 导入已有文本 → 上传团队最终合入的 `data/knowledge/chapter*.md` 文件。本 PR 仅新增 `chapter6.md`，其他章节由对应负责人提供，不再重复提交汇总卡。
+1. 知识库 → 创建知识库 → 导入已有文本 → 上传团队最终合入的 `data/knowledge/chapter*.md` 文件。四号位 `chapter6.md` 已在主分支完成 ID 标准化，本 PR 不重复覆盖知识卡；其他章节由对应负责人提供，不再重复提交汇总卡。
 2. 分段设置选**自定义**：
    - 分段标识符：`\n\n`（空行，保证一张卡片一个分段）
    - 分段最大长度：`1024` tokens
@@ -75,7 +75,7 @@ python core/grader_server.py
 
 ```json
 {
-  "knowledge_id": "basics.format_io",
+  "knowledge_id": "basics.format.io",
   "type": "programming",
   "stem": "输入两个整数 a、b，输出它们的和。",
   "code": "",
@@ -92,7 +92,7 @@ python core/grader_server.py
 }
 ```
 
-- `knowledge_id` 必须来自主 DSL 当前白名单；`basics.operator.arithmetic` 尚未纳入，不能直接使用。新增或映射知识点须由 2/3/4 号位统一后同步修改白名单、卡片与测试。
+- `knowledge_id` 必须来自二号位标准化表的 43 个 ID；团队已决定不新增表外 ID，`basics.operator.arithmetic` 不能使用。编程题请选用表中语义匹配的标准 ID。
 - `code` 固定为空字符串，学生提交的代码由判题信息抽取节点取得；`options=[]`，`answer=""`。`ref_code` 是必填的完整参考实现，供复核与错题参考，不在学生题面展示；质检会把内部 `answer` 规范化为该参考实现。
 - 每题至少 1、至多 20 个用例，`input` 和 `expected` 必须都是字符串；无输入时显式写 `"input":""`。建议每题 3–8 个有区分度的用例，并自行用参考实现验证全部预期输出。
 - F14 外层超时未对齐的问题已经修复：当前外层预算随用例数变化，上限 130 秒，Dify HTTP 读取超时为 150 秒，因此不需要通过减少用例规避旧问题。
@@ -103,7 +103,7 @@ python core/grader_server.py
 | 分支 | 测试输入 | 预期 |
 |---|---|---|
 | 知识问答 | `指针和数组名有什么区别？` | 解释+代码+引用编号 |
-| 错题录入 | `我写错了，记一下：scanf 读 n 我写 scanf("%d", n)，正确是 scanf("%d", &n)` | 确认卡片（知识点 basics.format_io），回复"确认"才入库 |
+| 错题录入 | `我写错了，记一下：scanf 读 n 我写 scanf("%d", n)，正确是 scanf("%d", &n)` | 确认卡片（知识点 basics.format.io），回复"确认"才入库 |
 | 错题简述 | `帮我记录一道错题：我 if 后面多写了分号` | 整理完整题干；我的答案为“未提供”；AI 参考答案附“（AI 参考，请核对）”；确认后才入库 |
 | 确认录入 | `确认` | 提示已保存第 N 条，计入掌握度 |
 | 错题查询 | `查错题本` / `我上次错了哪题` | 列出本会话真实错题（完整题目与选项/答案/解析/知识点/原因）+ 错得最多 Top3 |
@@ -131,7 +131,7 @@ python core/grader_server.py
 ⑧ 错题查询（Python 读会话变量）→ 错题本列表 + 错得最多 Top3；
 ⑨ 学习目标解析 LLM → Python 增删查与校验 → 保存 `learning_goals` → 回复。
 
-**知识点 ID 对齐**：DSL 白名单覆盖团队规划的 39 个 ID。本 PR 仅新增 `data/knowledge/chapter6.md` 的 8 个指针与内存 ID：pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free / pointer.null / pointer.const / pointer.string / memory.realloc；其余 ID 由团队 `data/knowledge/` 的对应分章提供。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队合入后应核对各分章实际 ID；若其他章节使用不同命名，须先统一团队数据与 DSL，不能用重复汇总文件掩盖冲突。最终审查 F01 的函数章 `function_*` 与 `func.*` 映射仍须由 2/3/4 号位共同确认，确认前不机械替换白名单；确认后需同步卡片、全部分类提示和双向契约测试。
+**知识点 ID 对齐**：已按二号位标准化表逐字对齐 **43 个标准 ID**，全部使用点号风格；函数章为 `func.declaration / func.pass.by.value / func.return / func.local.scope / func.recursion / func.prototype.missing / func.array.parameter`，格式化输入输出为 `basics.format.io`。四号位 DSL 的 7 个白名单代码节点与分类提示均覆盖同一集合，回归测试直接校验集合相等且无旧 ID 残留。`data/knowledge/chapter6.md` 以主分支已标准化版本为准，本 PR 不重复覆盖知识卡；其中指针与内存 8 个 ID 为 pointer.basic / pointer.array.relation / pointer.dangling / memory.malloc.free / pointer.null / pointer.const / pointer.string / memory.realloc。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队已决定不新增表外 ID（例如 `basics.operator.arithmetic`）。
 
 **多轮记忆**：5 个会话变量 `records`（作答记录）/ `mistakes`（错题本）/ `pending_mistake`（待确认错题）/ `last_practice`（最近练习含答案）/ `learning_goals`（学习目标），由变量赋值节点持久化，练习、判题、目标与报告直接读真实记录。
 **学习目标内部存储**：`learning_goals` 是 JSON 数组，每项为 `{"knowledge_id":"pointer.basic","target_score":80,"deadline_ts":时间戳,"created_ts":时间戳}`；同一知识点再次设置会更新原目标。该变量仅供工作流内部使用，五号位不直接读取。

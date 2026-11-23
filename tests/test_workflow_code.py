@@ -10,6 +10,34 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 with open(os.path.join(ROOT, "dify_dsl", "c_language_tutor_agent.yml"), encoding="utf-8") as f:
     APP = yaml.safe_load(f)
 
+STANDARD_IDS = {
+    "basics.data.type", "basics.variable.init", "basics.operator.precedence",
+    "basics.integer.division", "basics.type.conversion", "basics.format.io",
+    "control.if.else", "control.switch.break", "control.for.boundary",
+    "control.while.do", "control.break.continue", "control.nested.loop",
+    "array.basic", "array.out.of.bounds", "string.termination",
+    "array.parameter.decay", "string.copy.compare",
+    "func.declaration", "func.pass.by.value", "func.return", "func.local.scope",
+    "func.recursion", "func.prototype.missing", "func.array.parameter",
+    "struct.memory.alignment", "struct.pointer.access", "struct.array",
+    "file.open.mode", "file.binary.io", "file.close",
+    "pointer.basic", "pointer.array.relation", "pointer.dangling",
+    "memory.malloc.free", "pointer.null", "pointer.const", "pointer.string",
+    "memory.realloc", "preprocessor.macro", "preprocessor.header.guard",
+    "preprocessor.conditional", "stdlib.formatted.io", "stdlib.dynamic.memory",
+}
+LEGACY_IDS = (
+    "basics.data_type", "basics.variable_init", "basics.operator_precedence",
+    "basics.integer_division", "basics.type_conversion", "basics.format_io",
+    "control.if_else", "control.switch_break", "control.for_boundary",
+    "control.while_do", "control.break_continue", "control.nested_loop",
+    "array.out_of_bounds", "array.parameter_decay", "string.copy_compare",
+    "func.basic", "func.params", "pointer.array_relation", "memory.malloc_free",
+    "struct.memory_alignment", "struct.pointer_access", "file.open_mode",
+    "file.binary_io", "preprocessor.header_guard", "stdlib.formatted_io",
+    "stdlib.dynamic_memory",
+)
+
 
 def node_main(node_id):
     node = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == node_id)
@@ -22,7 +50,7 @@ class TestWorkflowCode(unittest.TestCase):
     def test_weak_points_have_deterministic_default(self):
         result = node_main("weak_calc")("[]", "[]", "[]")
         self.assertEqual(result["weak_ids"],
-                         "pointer.basic,pointer.array_relation,memory.malloc_free")
+                         "pointer.basic,pointer.array.relation,memory.malloc.free")
         self.assertIn("暂无", result["weak_text"])
 
     def test_generator_rejects_unknown_knowledge_id(self):
@@ -54,7 +82,7 @@ class TestWorkflowCode(unittest.TestCase):
         cases = [{"input": "1 2\n", "expected": "3"},
                  {"input": "-5 8\n", "expected": "3"}]
         raw = json.dumps([{
-            "knowledge_id": "basics.format_io", "type": "programming",
+            "knowledge_id": "basics.format.io", "type": "programming",
             "stem": "输入两个整数 a、b，输出它们的和。", "code": "",
             "options": [], "answer": "", "explanation": "读入两个整数并求和",
             "difficulty": 1, "reviewer": "二号位", "ref_code": ref_code,
@@ -69,7 +97,7 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertEqual(question["cases"], cases)
         self.assertEqual(question["answer"], ref_code)
         submission = json.dumps({
-            "question_no": 1, "knowledge_id": "basics.format_io",
+            "question_no": 1, "knowledge_id": "basics.format.io",
             "type": "programming", "student_answer": "",
             "code": "int main(void){return 0;}",
         })
@@ -92,7 +120,7 @@ class TestWorkflowCode(unittest.TestCase):
 
     def test_generator_rejects_invalid_programming_cases(self):
         question = {
-            "knowledge_id": "basics.format_io", "type": "programming",
+            "knowledge_id": "basics.format.io", "type": "programming",
             "stem": "编写程序", "code": "", "options": [], "answer": "",
             "explanation": "程序应返回 0", "difficulty": 1,
             "ref_code": "int main(void){return 0;}",
@@ -111,7 +139,7 @@ class TestWorkflowCode(unittest.TestCase):
 
     def test_generator_rejects_code_write_alias(self):
         raw = json.dumps([{
-            "knowledge_id": "basics.format_io", "type": "code_write",
+            "knowledge_id": "basics.format.io", "type": "code_write",
             "stem": "编写程序", "code": "", "options": [], "answer": "",
             "difficulty": 1, "ref_code": "int main(void){return 0;}",
             "cases": [{"input": "", "expected": ""}],
@@ -125,12 +153,12 @@ class TestWorkflowCode(unittest.TestCase):
                    "D. 指针和数组完全相同"]
         explanation = "数组名在多数表达式中会退化为首元素指针，但它不是可修改的指针变量。"
         bank = json.dumps([{
-            "knowledge_id": "pointer.array_relation", "type": "choice",
+            "knowledge_id": "pointer.array.relation", "type": "choice",
             "stem": "以下关于指针的描述中，哪一项是正确的？",
             "options": options, "answer": "C", "explanation": explanation,
             "difficulty": 1, "code": "",
         }], ensure_ascii=False)
-        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.array_relation",
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.array.relation",
                           "type": "choice", "student_answer": "B", "code": "",
                           "answer_count": 1})
         prepared = node_main("grade_prep")(raw, bank)
@@ -317,7 +345,7 @@ class TestWorkflowCode(unittest.TestCase):
             "correct_answer": "if 条件后的分号会形成空语句。",
             "correct_answer_from_ai": True,
             "reason": "学生只描述错误现象",
-            "knowledge_id": "control.if_else",
+            "knowledge_id": "control.if.else",
         }, ensure_ascii=False)
         result = node_main("validate")(raw)
         self.assertEqual(result["valid"], "true")
@@ -331,7 +359,7 @@ class TestWorkflowCode(unittest.TestCase):
         saved = json.loads(committed["new_mistakes"])[0]
         self.assertTrue(saved["correct_answer"].endswith("（AI 参考，请核对）"))
         records = json.loads(committed["new_records"])
-        self.assertEqual(records[0]["knowledge_id"], "control.if_else")
+        self.assertEqual(records[0]["knowledge_id"], "control.if.else")
         self.assertFalse(records[0]["correct"])
         self.assertEqual(committed["new_pending"], "")
 
@@ -342,7 +370,7 @@ class TestWorkflowCode(unittest.TestCase):
             "correct_answer": "去掉条件后的多余分号",
             "correct_answer_from_ai": False,
             "reason": "分号形成空语句",
-            "knowledge_id": "control.if_else",
+            "knowledge_id": "control.if.else",
         }, ensure_ascii=False)
         result = node_main("validate")(raw)
         self.assertEqual(result["valid"], "true")
@@ -358,7 +386,7 @@ class TestWorkflowCode(unittest.TestCase):
             "correct_answer": "",
             "correct_answer_from_ai": True,
             "reason": "无法可靠给出参考答案",
-            "knowledge_id": "control.if_else",
+            "knowledge_id": "control.if.else",
         }, ensure_ascii=False)
         result = node_main("validate")(raw)
         self.assertEqual(result["valid"], "false")
@@ -368,10 +396,10 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertEqual(json.loads(result["mistake"])["my_answer"], "未提供")
 
     def test_learning_goal_is_prioritized_for_practice(self):
-        goals = json.dumps([{"knowledge_id": "file.open_mode", "target_score": 80,
+        goals = json.dumps([{"knowledge_id": "file.open.mode", "target_score": 80,
                              "deadline_ts": time.time() + 86400, "created_ts": time.time()}])
         result = node_main("weak_calc")("[]", "[]", goals)
-        self.assertEqual(result["weak_ids"], "file.open_mode")
+        self.assertEqual(result["weak_ids"], "file.open.mode")
         self.assertIn("优先完成学习目标", result["weak_text"])
 
     def test_set_learning_goal(self):
@@ -388,16 +416,16 @@ class TestWorkflowCode(unittest.TestCase):
         goals = json.dumps([
             {"knowledge_id": "pointer.basic", "target_score": 80,
              "deadline_ts": time.time() + 86400, "created_ts": time.time()},
-            {"knowledge_id": "file.open_mode", "target_score": 90,
+            {"knowledge_id": "file.open.mode", "target_score": 90,
              "deadline_ts": time.time() + 86400, "created_ts": time.time()},
         ])
         view = node_main("goal_update")(json.dumps({"action": "view"}), goals)
         self.assertIn("pointer.basic", view["reply"])
-        self.assertIn("file.open_mode", view["reply"])
+        self.assertIn("file.open.mode", view["reply"])
         cleared = node_main("goal_update")(json.dumps(
             {"action": "clear", "knowledge_id": "pointer.basic"}), goals)
         remaining = json.loads(cleared["new_goals"])
-        self.assertEqual([g["knowledge_id"] for g in remaining], ["file.open_mode"])
+        self.assertEqual([g["knowledge_id"] for g in remaining], ["file.open.mode"])
         cleared_all = node_main("goal_update")(json.dumps(
             {"action": "clear", "knowledge_id": ""}), goals)
         self.assertEqual(json.loads(cleared_all["new_goals"]), [])
@@ -508,12 +536,12 @@ class TestWorkflowCode(unittest.TestCase):
         now = time.time()
         records = json.dumps([
             {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
-            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
-            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc.free", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc.free", "correct": False, "ts": now},
         ])
         result = node_main("weak_calc")(records, "[]", "[]")
         self.assertEqual(result["weak_ids"].split(",")[:2],
-                         ["memory.malloc_free", "pointer.basic"])
+                         ["memory.malloc.free", "pointer.basic"])
 
     def test_empty_learning_report_is_structured(self):
         result = node_main("mastery_report")("[]", "[]", "[]")
@@ -546,6 +574,38 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("response_json", report_node["data"]["outputs"])
         answer_node = next(n for n in graph["nodes"] if n["id"] == "ans_progress")
         self.assertEqual(answer_node["data"]["answer"], "{{#mastery_report.response_json#}}")
+
+
+    def test_code_whitelists_match_standard_ids(self):
+        checked = 0
+        for node in APP["workflow"]["graph"]["nodes"]:
+            if node["data"].get("type") == "code" and "WL = " in node["data"]["code"]:
+                namespace = {}
+                exec(node["data"]["code"], namespace)
+                self.assertEqual(len(namespace["WL"]), 43, node["id"])
+                self.assertEqual(set(namespace["WL"]), STANDARD_IDS, node["id"])
+                checked += 1
+        self.assertEqual(checked, 7)
+
+    def test_prompt_whitelists_match_standard_ids(self):
+        checked = 0
+        for node in APP["workflow"]["graph"]["nodes"]:
+            if node["data"].get("type") != "llm":
+                continue
+            text = "\n".join(p.get("text", "") for p in node["data"].get("prompt_template", []))
+            if "白名单" not in text:
+                continue
+            for knowledge_id in STANDARD_IDS:
+                self.assertIn(knowledge_id, text, node["id"])
+            checked += 1
+        self.assertEqual(checked, 4)
+
+    def test_dsl_has_no_legacy_knowledge_ids(self):
+        with open(os.path.join(ROOT, "dify_dsl", "c_language_tutor_agent.yml"), encoding="utf-8") as f:
+            text = f.read()
+        for legacy_id in LEGACY_IDS:
+            self.assertNotIn(legacy_id, text)
+        self.assertNotIn("function.", text)
 
 
 if __name__ == "__main__":

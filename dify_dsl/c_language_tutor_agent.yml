@@ -546,7 +546,7 @@ workflow:
 
             2. 结构：先给结论 → 解释 → 可运行的 C 代码示例（```c 代码块）→ 易错点提醒。
 
-            3. 回答末尾另起一行标注引用的知识点编号，只能使用参考资料中出现的编号，格式：引用：pointer.basic, array.out_of_bounds。
+            3. 回答末尾另起一行标注引用的知识点编号，只能使用参考资料中出现的编号，格式：引用：pointer.basic, array.out.of.bounds。
 
             4. 若问题与 C 语言无关，礼貌拒绝并引导回 C 语言话题。
 
@@ -595,15 +595,15 @@ workflow:
 
             规则：
 
-            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
-            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
-            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
-            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
-            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
-            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
-            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init, basics.operator.precedence,
+            basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,
+            control.switch.break, control.for.boundary, control.while.do, control.break.continue,
+            control.nested.loop, array.basic, array.out.of.bounds, string.termination,
+            array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,
+            file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,
+            preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
 
             - 不得编造学生的答案；学生没有明确提供自己的答案时，my_answer 填 "未提供"，不得把 AI 推测内容写成学生答案。
 
@@ -613,10 +613,10 @@ workflow:
 
             - 无法归入白名单时 knowledge_id 置 ""。
 
-            - 归类提示：下标越界/最大下标/访问a[n]→array.out_of_bounds；scanf/printf格式符或漏&→basics.format_io；整数相除截断→basics.integer_division；=与==混淆、if 后误加分号→control.if_else；宏展开副作用→preprocessor.macro；结构体指针访问成员→struct.pointer_access；malloc/free配对→stdlib.dynamic_memory；野指针/释放后访问→pointer.dangling。
+            - 归类提示：下标越界/最大下标/访问a[n]→array.out.of.bounds；scanf/printf格式符或漏&→basics.format.io；整数相除截断→basics.integer.division；=与==混淆、if 后误加分号→control.if.else；宏展开副作用→preprocessor.macro；结构体指针访问成员→struct.pointer.access；malloc/free配对→stdlib.dynamic.memory；野指针/释放后访问→pointer.dangling。
 
             简述错误现象的输出示例：
-            {"question":"if 语句后误加分号会怎样？","my_answer":"未提供","correct_answer":"if 条件后的分号会形成空语句，后续语句可能不再受条件控制。","correct_answer_from_ai":true,"reason":"学生只描述了错误现象，题干与参考答案由 AI 整理。","knowledge_id":"control.if_else"}'
+            {"question":"if 语句后误加分号会怎样？","my_answer":"未提供","correct_answer":"if 条件后的分号会形成空语句，后续语句可能不再受条件控制。","correct_answer_from_ai":true,"reason":"学生只描述了错误现象，题干与参考答案由 AI 整理。","knowledge_id":"control.if.else"}'
         selected: false
         title: 错题抽取 Prompt
         type: llm
@@ -628,15 +628,15 @@ workflow:
         y: 280
       type: custom
     - data:
-        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, re\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\nCN = {\"question\": \"题目\", \"my_answer\": \"你的答案\", \"\
           correct_answer\": \"正确答案\"}\ndef main(raw: str) -> dict:\n    fail = \"\
           没能整理出错题信息。请描述具体错误现象或补充题目；你的答案可填“未提供”，正确答案可由我给出 AI 参考。\"\n    m = re.search(r\"\
@@ -718,15 +718,15 @@ workflow:
         y: 280
       type: custom
     - data:
-        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, time\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
           \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
           \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
@@ -735,7 +735,7 @@ workflow:
           \            w = 0.5 ** (max(0.0, (now - float(r.get(\"ts\", now))) / 86400.0)\
           \ / 7.0)\n            den += w\n            if r.get(\"correct\"): num +=\
           \ w\n        return None if den == 0 else round(num / den * 100, 1)\n  \
-          \  gs = json.loads(learning_goals or \"[]\")\n    active_goals = [g.get(\"knowledge_id\") for g in gs if g.get(\"knowledge_id\") in WL and (score(g[\"knowledge_id\"]) is None or score(g[\"knowledge_id\"]) < float(g.get(\"target_score\", 80)))]\n    def errcount(kid):\n        return sum(1 for r in rs if r.get(\"knowledge_id\") == kid and not r.get(\"correct\"))\n    if not any(isinstance(r, dict) and r.get(\"knowledge_id\") in WL for r in rs):\n        weak = active_goals[:3] if active_goals else [\"pointer.basic\", \"pointer.array_relation\", \"memory.malloc_free\"]\n        if active_goals:\n            return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"优先完成学习目标：\" + \"、\".join(weak)}\n        return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"暂无有效作答记录，默认从指针基础、数组关系与动态内存开始摸底\"}\n    ranked = []\n    for kid in WL:\n        s = score(kid)\n\
+          \  gs = json.loads(learning_goals or \"[]\")\n    active_goals = [g.get(\"knowledge_id\") for g in gs if g.get(\"knowledge_id\") in WL and (score(g[\"knowledge_id\"]) is None or score(g[\"knowledge_id\"]) < float(g.get(\"target_score\", 80)))]\n    def errcount(kid):\n        return sum(1 for r in rs if r.get(\"knowledge_id\") == kid and not r.get(\"correct\"))\n    if not any(isinstance(r, dict) and r.get(\"knowledge_id\") in WL for r in rs):\n        weak = active_goals[:3] if active_goals else [\"pointer.basic\", \"pointer.array.relation\", \"memory.malloc.free\"]\n        if active_goals:\n            return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"优先完成学习目标：\" + \"、\".join(weak)}\n        return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"暂无有效作答记录，默认从指针基础、数组关系与动态内存开始摸底\"}\n    ranked = []\n    for kid in WL:\n        s = score(kid)\n\
           \        ranked.append((0 if kid in active_goals else 1, s is None, s if s is not None else 0.0, -errcount(kid),\
           \ kid))\n    ranked.sort()\n    weak = [x[4] for x in ranked[:3]]\n    parts\
           \ = [(\"目标·\" if k in active_goals else \"\") + k + (\"(未评估)\" if score(k) is None else \"(\" + str(score(k)) + \"\
@@ -795,15 +795,15 @@ workflow:
 
             规则：
 
-            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
-            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
-            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
-            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
-            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
-            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
-            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init, basics.operator.precedence,
+            basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,
+            control.switch.break, control.for.boundary, control.while.do, control.break.continue,
+            control.nested.loop, array.basic, array.out.of.bounds, string.termination,
+            array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,
+            file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,
+            preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
 
             - choice 题必须 4 个选项，answer 为 A/B/C/D 之一，code 为空字符串；output_predict 题给出完整可运行代码问输出，code 字段单独保存完整 C 代码，options 为空数组，answer 为预期输出文本。
 
@@ -827,7 +827,7 @@ workflow:
         y: 480
       type: custom
     - data:
-        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\".split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s,\
+        code: "import json, re\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence, basics.integer.division, basics.type.conversion, basics.format.io, control.if.else, control.switch.break, control.for.boundary, control.while.do, control.break.continue, control.nested.loop, array.basic, array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter, pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free, struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\".split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s,\
           \ str) or BS + \"n\" not in s:\n        return s\n    out = []\n    q =\
           \ None\n    i = 0\n    while i < len(s):\n        c = s[i]\n        if q:\n\
           \            out.append(c)\n            if c == BS and i + 1 < len(s):\n\
@@ -916,15 +916,15 @@ workflow:
         y: 480
       type: custom
     - data:
-        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, time\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
           \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
           \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
@@ -1025,15 +1025,15 @@ workflow:
 
             - 提交自己写的代码→programming，code=学生代码，student_answer=""
 
-            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
-            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
-            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
-            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
-            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
-            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
-            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init, basics.operator.precedence,
+            basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,
+            control.switch.break, control.for.boundary, control.while.do, control.break.continue,
+            control.nested.loop, array.basic, array.out.of.bounds, string.termination,
+            array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,
+            file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,
+            preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
 
             - 不要输出任何多余文字。'
         selected: false
@@ -1047,15 +1047,15 @@ workflow:
         y: 880
       type: custom
     - data:
-        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, re\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s, str)\
           \ or BS + \"n\" not in s:\n        return s\n    out = []\n    q = None\n\
           \    i = 0\n    while i < len(s):\n        c = s[i]\n        if q:\n   \
@@ -1186,15 +1186,15 @@ workflow:
         y: 880
       type: custom
     - data:
-        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, time\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\ndef main(http_body: str, status: int, knowledge_id: str,\
           \ ptype: str, matched: str, student_answer: str, correct_answer: str, question_summary:\
           \ str, l1_correct: str, l1_feedback: str, records: str, mistakes: str, explanation: str = \"\") ->\
@@ -1515,8 +1515,8 @@ workflow:
             - 设置或修改目标用 set；查看目标用 view；清除目标用 clear。
             - set 未指明分数时 target_score=80，未指明天数时 days=7；view/clear 的这两个字段填 0。
             - 清除全部目标时 knowledge_id=""；清除某个目标时填对应知识点编号。
-            - knowledge_id 只能从白名单选，无法确定时填 ""：basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
-            - “指针基础”对应 pointer.basic，“结构体指针”对应 struct.pointer_access，“文件打开模式”对应 file.open_mode。不要编造白名单外的编号。
+            - knowledge_id 只能从白名单选，无法确定时填 ""：basics.data.type, basics.variable.init, basics.operator.precedence, basics.integer.division, basics.type.conversion, basics.format.io, control.if.else, control.switch.break, control.for.boundary, control.while.do, control.break.continue, control.nested.loop, array.basic, array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter, pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free, struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - “指针基础”对应 pointer.basic，“结构体指针”对应 struct.pointer.access，“文件打开模式”对应 file.open.mode。不要编造白名单外的编号。
         selected: false
         title: 学习目标解析
         type: llm
@@ -1530,7 +1530,7 @@ workflow:
     - data:
         code: |-
           import json, re, time
-          WL = "basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc".split(", ")
+          WL = "basics.data.type, basics.variable.init, basics.operator.precedence, basics.integer.division, basics.type.conversion, basics.format.io, control.if.else, control.switch.break, control.for.boundary, control.while.do, control.break.continue, control.nested.loop, array.basic, array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter, pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free, struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc".split(", ")
           def main(raw: str, learning_goals: str) -> dict:
               try:
                   goals = json.loads(learning_goals or "[]")
