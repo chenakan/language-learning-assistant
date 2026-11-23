@@ -48,6 +48,76 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("```c\n#include <stdio.h>", result["reply"])
         self.assertNotIn("答案：3", result["reply"])
 
+    def test_generator_accepts_programming_and_prepares_l4(self):
+        ref_code = ('#include <stdio.h>\nint main(void){int a,b;scanf("%d%d",&a,&b);'
+                    'printf("%d",a+b);return 0;}')
+        cases = [{"input": "1 2\n", "expected": "3"},
+                 {"input": "-5 8\n", "expected": "3"}]
+        raw = json.dumps([{
+            "knowledge_id": "basics.format_io", "type": "programming",
+            "stem": "输入两个整数 a、b，输出它们的和。", "code": "",
+            "options": [], "answer": "", "explanation": "读入两个整数并求和",
+            "difficulty": 1, "reviewer": "二号位", "ref_code": ref_code,
+            "cases": cases,
+        }], ensure_ascii=False)
+        generated = node_main("gen_check")(raw)
+        self.assertEqual(generated["count"], "1")
+        self.assertNotIn("#include", generated["reply"])
+        self.assertNotIn("expected", generated["reply"])
+        question = json.loads(generated["bank"])[0]
+        self.assertEqual(question["type"], "programming")
+        self.assertEqual(question["cases"], cases)
+        self.assertEqual(question["answer"], ref_code)
+        submission = json.dumps({
+            "question_no": 1, "knowledge_id": "basics.format_io",
+            "type": "programming", "student_answer": "",
+            "code": "int main(void){return 0;}",
+        })
+        prepared = node_main("grade_prep")(submission, generated["bank"])
+        body = json.loads(prepared["body"])
+        self.assertEqual(prepared["ptype"], "programming")
+        self.assertEqual(body["type"], "programming")
+        self.assertEqual(body["code"], "int main(void){return 0;}")
+        self.assertEqual(body["cases"], cases)
+        self.assertEqual(prepared["correct_answer"], ref_code)
+        response = json.dumps({"correct": False, "evaluated": True,
+                               "feedback": "用例未通过", "detail": {"compile_ok": True}})
+        graded = node_main("grade_result")(
+            response, 200, prepared["knowledge_id"], prepared["ptype"], prepared["matched"],
+            prepared["student_answer"], prepared["correct_answer"], prepared["question_summary"],
+            prepared["l1_correct"], prepared["l1_feedback"], "[]", "[]")
+        mistake = json.loads(graded["new_mistakes"])[0]
+        self.assertEqual(mistake["my_answer"], "int main(void){return 0;}")
+        self.assertEqual(mistake["correct_answer"], ref_code)
+
+    def test_generator_rejects_invalid_programming_cases(self):
+        question = {
+            "knowledge_id": "basics.format_io", "type": "programming",
+            "stem": "编写程序", "code": "", "options": [], "answer": "",
+            "difficulty": 1, "ref_code": "int main(void){return 0;}",
+            "cases": [{"input": "", "expected": ""}],
+        }
+        invalid_cases = [
+            [],
+            [{"input": "", "expected_output": ""}],
+            [{"input": "", "expected": ""}] * 21,
+        ]
+        for cases in invalid_cases:
+            with self.subTest(cases=len(cases)):
+                result = node_main("gen_check")(json.dumps([dict(question, cases=cases)]))
+                self.assertEqual(result["count"], "0")
+                self.assertEqual(result["bank"], "[]")
+
+    def test_generator_rejects_code_write_alias(self):
+        raw = json.dumps([{
+            "knowledge_id": "basics.format_io", "type": "code_write",
+            "stem": "编写程序", "code": "", "options": [], "answer": "",
+            "difficulty": 1, "ref_code": "int main(void){return 0;}",
+            "cases": [{"input": "", "expected": ""}],
+        }])
+        result = node_main("gen_check")(raw)
+        self.assertEqual(result["count"], "0")
+
     def test_grade_prep_uses_saved_output_code(self):
         code = "#include <stdio.h>\nint main(void){printf(\"20\");return 0;}"
         raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",

@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（29 项，需 PyYAML，无需 Docker；含目标、报告、异常零落库、编程用例计分、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（32 项，需 PyYAML，无需 Docker；含目标、报告、异常零落库、编程题 schema、编程用例计分、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -69,6 +69,34 @@ python core/grader_server.py
 
 **计分与异常边界**：Docker/镜像不可用返回结构化 `error_type=judge_unavailable`、`retryable=true`、`correct=null`、`evaluated=false`，HTTP 状态为 503；外层超时为 504，沙箱执行异常或非法响应为 502。Dify 只在收到已完成评估的布尔型 `correct` 时写入 `records/mistakes`；服务不可用、超时、非法响应、缺少标准答案均不增加记录。无合法用例的编程提交走 `compile_check`，无论编译通过与否都不计分、不改掌握度；提供合法 `cases` 的编程/填空题才走真实 `grade_code` 评价。选择题在判题服务不可达时仍走本地 L1。
 
+#### 二号位手写编程题题库契约
+
+手写编程题的 `type` 固定为 **`programming`**，不新增 `code_write` 别名；测试用例字段固定为 **`cases`**，每项使用 **`input` / `expected`**，不是 `test_cases` 或 `expected_output`。完整示例：
+
+```json
+{
+  "knowledge_id": "basics.format_io",
+  "type": "programming",
+  "stem": "输入两个整数 a、b，输出它们的和。",
+  "code": "",
+  "options": [],
+  "answer": "",
+  "explanation": "读入两个整数并求和",
+  "difficulty": 1,
+  "reviewer": "二号位",
+  "ref_code": "#include <stdio.h>\nint main(void){int a,b;scanf(\"%d%d\",&a,&b);printf(\"%d\",a+b);return 0;}",
+  "cases": [
+    {"input": "1 2\n", "expected": "3"},
+    {"input": "-5 8\n", "expected": "3"}
+  ]
+}
+```
+
+- `knowledge_id` 必须来自主 DSL 当前白名单；`basics.operator.arithmetic` 尚未纳入，不能直接使用。新增或映射知识点须由 2/3/4 号位统一后同步修改白名单、卡片与测试。
+- `code` 固定为空字符串，学生提交的代码由判题信息抽取节点取得；`options=[]`，`answer=""`。`ref_code` 是必填的完整参考实现，供复核与错题参考，不在学生题面展示；质检会把内部 `answer` 规范化为该参考实现。
+- 每题至少 1、至多 20 个用例，`input` 和 `expected` 必须都是字符串；无输入时显式写 `"input":""`。建议每题 3–8 个有区分度的用例，并自行用参考实现验证全部预期输出。
+- F14 外层超时未对齐的问题已经修复：当前外层预算随用例数变化，上限 130 秒，Dify HTTP 读取超时为 150 秒，因此不需要通过减少用例规避旧问题。
+
 ### 5. 发布并测试
 点"发布"，用以下问题冒烟测试九条分支（目标→练习→判题→报告、错题→确认请在**同一个会话**里依次发）：
 
@@ -81,7 +109,7 @@ python core/grader_server.py
 | 错题查询 | `查错题本` / `我上次错了哪题` | 列出本会话真实错题（题目/答案/知识点/原因）+ 错得最多 Top3 |
 | 学习目标 | `我要在一周内把指针基础学到80分` | 保存 pointer.basic / 80 分 / 7 天目标；`查看我的学习目标` 可复查，`清除全部学习目标` 可清空 |
 | 练习生成 | `出几道练习题` | 未完成的 target_score 目标优先进入出题；3 道题且**答案不公布** |
-| 作答判题 | `第1题选B` / `第3题输出123` | L1 精确匹配 / gcc 沙箱实测；答对加分、答错自动入错题本；服务异常不计成绩；无用例的纯编译检查不计分 |
+| 作答判题 | `第1题选B` / `第3题输出123` / 编程题提交完整 C 代码 | L1 精确匹配 / gcc 沙箱实测；编程题按 `cases` 运行 L4 判题；答对加分、答错自动入错题本；服务异常不计成绩；无用例的纯编译检查不计分 |
 | 学习报告 | `生成我的学习报告` | 最终 `answer` 为可解析 JSON；实算目标差距、各知识点掌握度、近 7 天趋势、薄弱点（<60 分）和错题分布 |
 | 护栏拒答 | `帮我写一首情诗` | 礼貌拒答并引导回 C 语言 |
 

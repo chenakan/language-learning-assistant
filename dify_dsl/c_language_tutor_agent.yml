@@ -790,7 +790,7 @@ workflow:
           text: '你是 C 语言助教的出题工具。根据学生消息中提到的薄弱知识点生成 3 道针对性练习题；未指明时默认针对指针与内存。只输出 JSON
             数组，不要额外文字：
 
-            [{"knowledge_id":"...","type":"choice 或 output_predict","stem":"题干","code":"output_predict 填完整可运行 C 代码，choice 填为空字符串","options":["A.
+            [{"knowledge_id":"...","type":"choice、output_predict 或 programming","stem":"题干","code":"output_predict 填完整可运行 C 代码，其他题型填空字符串","options":["A.
             ...","B. ...","C. ...","D. ..."],"answer":"...","explanation":"解析","difficulty":1}]
 
             规则：
@@ -807,7 +807,9 @@ workflow:
 
             - choice 题必须 4 个选项，answer 为 A/B/C/D 之一，code 为空字符串；output_predict 题给出完整可运行代码问输出，code 字段单独保存完整 C 代码，options 为空数组，answer 为预期输出文本。
 
-            - 输出前逐题自检答案正确性（在心里编译运行）。
+            - programming 题要求学生手写完整 C 程序，code/options/answer 分别为空字符串/空数组/空字符串；必须额外提供 ref_code（完整参考实现，仅用于复核和错题参考，不展示给学生）及 cases（1–20 个用例，格式为 [{"input":"1 2","expected":"3"}]，字段名固定为 input/expected）。
+
+            - 输出前逐题自检答案正确性（在心里编译运行）；programming 题须逐一核对参考实现与测试用例。
 
             - difficulty 取 1-3，围绕高频易错点：数组越界、=与==、scanf忘&、整数除法截断、野指针、malloc忘free。
 
@@ -841,7 +843,7 @@ workflow:
           bank\": \"[]\"}\n    try:\n        qs = json.loads(m.group(0))\n    except\
           \ Exception:\n        return {\"reply\": \"题目格式校验失败，已降级：请稍后重试。\", \"count\"\
           : \"0\", \"bank\": \"[]\"}\n    ok = []\n    for q in qs:\n        if not\
-          \ isinstance(q, dict): continue\n        qtype = q.get(\"type\")\n        if qtype not in (\"choice\", \"output_predict\"): continue\n        if q.get(\"knowledge_id\") not in WL: continue\n        if not isinstance(q.get(\"stem\"), str) or not q[\"stem\"].strip(): continue\n        if not isinstance(q.get(\"answer\"), str) or not q[\"answer\"].strip(): continue\n        if type(q.get(\"difficulty\")) is not int or not 1 <= q[\"difficulty\"] <= 3: continue\n        options = q.get(\"options\")\n        if not isinstance(options, list): continue\n        if qtype == \"choice\":\n            if len(options) != 4 or any(not isinstance(o, str) or not o.strip() for o in options): continue\n            if q[\"answer\"].strip().upper() not in (\"A\", \"B\", \"C\", \"D\"): continue\n            q[\"answer\"] = q[\"answer\"].strip().upper()\n            q[\"code\"] = \"\"\n        elif options: continue\n        if not q.get(\"stem\") or not q.get(\"\
+          \ isinstance(q, dict): continue\n        qtype = q.get(\"type\")\n        if qtype not in (\"choice\", \"output_predict\", \"programming\"): continue\n        if q.get(\"knowledge_id\") not in WL: continue\n        if not isinstance(q.get(\"stem\"), str) or not q[\"stem\"].strip(): continue\n        if not isinstance(q.get(\"answer\", \"\"), str) or (qtype in (\"choice\", \"output_predict\") and not q.get(\"answer\", \"\").strip()): continue\n        if type(q.get(\"difficulty\")) is not int or not 1 <= q[\"difficulty\"] <= 3: continue\n        options = q.get(\"options\")\n        if not isinstance(options, list): continue\n        if qtype == \"choice\":\n            if len(options) != 4 or any(not isinstance(o, str) or not o.strip() for o in options): continue\n            if q[\"answer\"].strip().upper() not in (\"A\", \"B\", \"C\", \"D\"): continue\n            q[\"answer\"] = q[\"answer\"].strip().upper()\n            q[\"code\"] = \"\"\n        elif options: continue\n        if qtype == \"programming\":\n            ref_code = q.get(\"ref_code\", \"\")\n            cases = q.get(\"cases\")\n            if not isinstance(ref_code, str) or not ref_code.strip(): continue\n            if not isinstance(cases, list) or not 1 <= len(cases) <= 20: continue\n            if any(not isinstance(tc, dict) or not isinstance(tc.get(\"input\"), str) or not isinstance(tc.get(\"expected\"), str) for tc in cases): continue\n            q[\"code\"] = \"\"\n            q[\"ref_code\"] = fix_nl(ref_code)\n            q[\"answer\"] = q[\"ref_code\"]\n        if not q.get(\"stem\") or not q.get(\"\
           answer\"): continue\n        if q.get(\"type\") == \"choice\" and len(q.get(\"\
           options\") or []) != 4: continue\n        if qtype == \"output_predict\":\n            codec = q.get(\"code\", \"\")\n            if not isinstance(codec, str): continue\n            if not codec.strip():\n                cm = re.search(r\"#include[\\s\\S]*\", q[\"stem\"])\n                codec = cm.group(0) if cm else \"\"\n            if not codec.strip(): continue\n            q[\"code\"] = fix_nl(codec)\n        q[\"stem\"] = fix_nl(q[\"stem\"\
           ])\n        q[\"answer\"] = fix_nl(str(q[\"answer\"]))\n        if q.get(\"\
@@ -854,7 +856,7 @@ workflow:
           \ + \". [\" + str(q.get(\"knowledge_id\", \"\")) + \" | 难度\" + str(q.get(\"\
           difficulty\", 1)) + \"] \" + q[\"stem\"])\n        if q.get(\"type\") == \"output_predict\":\n            lines.append(\"```c\\n\" + q[\"code\"].strip() + \"\\n```\")\n        for op in q.get(\"options\"\
           ) or []:\n            lines.append(\"   \" + op)\n    lines.append(\"\\\
-          n作答后直接回复（如“第1题选B”或给出程序输出），我会判题并更新掌握度。答案先不公布哦。\")\n    return {\"reply\"\
+          n作答后直接回复（如“第1题选B”、给出程序输出或提交完整 C 代码），我会判题并更新掌握度。答案先不公布哦。\")\n    return {\"reply\"\
           : \"\\n\".join(lines), \"count\": str(len(ok)), \"bank\": json.dumps(ok,\
           \ ensure_ascii=False)}"
         code_language: python3
@@ -1080,8 +1082,8 @@ workflow:
           \    kid = q.get(\"knowledge_id\", \"\")\n    if kid not in WL: kid = \"\
           \"\n    qtype = q.get(\"type\", \"choice\")\n    if d.get(\"type\") == \"programming\": qtype = \"programming\"\n    sa = str(d.get(\"student_answer\"\
           , \"\")).strip()\n    codec = str(d.get(\"code\", \"\")).strip()\n    codec = str(q.get(\"code\") or codec).strip()\n    ans\
-          \ = str(q.get(\"answer\", \"\")).strip()\n    summary = str(q.get(\"stem\"\
-          , \"\"))[:120]\n    base = {\"knowledge_id\": kid, \"student_answer\": sa,\
+          \ = str(q.get(\"answer\") or q.get(\"ref_code\") or \"\").strip()\n    summary = str(q.get(\"stem\"\
+          , \"\"))[:120]\n    base = {\"knowledge_id\": kid, \"student_answer\": codec if qtype == \"programming\" else sa,\
           \ \"correct_answer\": ans, \"question_summary\": summary, \"matched\": \"\
           true\"}\n    if qtype == \"choice\":\n        body = {\"type\": \"choice\"\
           , \"student_answer\": sa, \"answer\": ans}\n        ok = sa.upper() == ans.upper()\
@@ -1093,7 +1095,7 @@ workflow:
           \ if cm else fix_nl(codec)\n        body = {\"type\": \"output_predict\"\
           , \"code\": codec, \"expected\": sa}\n        return dict(base, body=json.dumps(body,\
           \ ensure_ascii=False), ptype=\"output_predict\", l1_correct=\"\", l1_feedback=\"\
-          \")\n    cases = q.get(\"cases\")\n    valid_cases = isinstance(cases, list) and 1 <= len(cases) <= 20 and all(isinstance(tc, dict) and isinstance(tc.get(\"input\", \"\"), str) and isinstance(tc.get(\"expected\", \"\"), str) for tc in cases)\n    if qtype in (\"programming\", \"fill_blank\") and valid_cases:\n        body = {\"type\": qtype, \"code\": fix_nl(codec or sa), \"cases\": cases}\n        return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=qtype, l1_correct=\"\", l1_feedback=\"\")\n    body = {\"type\": \"compile_check\", \"code\": fix_nl(codec or sa)}\n    return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=\"compile_check\", l1_correct=\"\", l1_feedback=\"\")"
+          \")\n    cases = q.get(\"cases\")\n    valid_cases = isinstance(cases, list) and 1 <= len(cases) <= 20 and all(isinstance(tc, dict) and isinstance(tc.get(\"input\"), str) and isinstance(tc.get(\"expected\"), str) for tc in cases)\n    if qtype in (\"programming\", \"fill_blank\") and valid_cases:\n        body = {\"type\": qtype, \"code\": fix_nl(codec or sa), \"cases\": cases}\n        return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=qtype, l1_correct=\"\", l1_feedback=\"\")\n    body = {\"type\": \"compile_check\", \"code\": fix_nl(codec or sa)}\n    return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=\"compile_check\", l1_correct=\"\", l1_feedback=\"\")"
         code_language: python3
         outputs:
           body:
