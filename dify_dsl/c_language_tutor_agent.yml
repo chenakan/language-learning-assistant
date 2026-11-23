@@ -809,6 +809,8 @@ workflow:
 
             - programming 题要求学生手写完整 C 程序，code/options/answer 分别为空字符串/空数组/空字符串；必须额外提供 ref_code（完整参考实现，仅用于复核和错题参考，不展示给学生）及 cases（1–20 个用例，格式为 [{"input":"1 2","expected":"3"}]，字段名固定为 input/expected）。
 
+            - 每题 explanation 必填，说明正确答案的原因和相关易错点，不得只复述答案。
+
             - 输出前逐题自检答案正确性（在心里编译运行）；programming 题须逐一核对参考实现与测试用例。
 
             - difficulty 取 1-3，围绕高频易错点：数组越界、=与==、scanf忘&、整数除法截断、野指针、malloc忘free。
@@ -843,7 +845,7 @@ workflow:
           bank\": \"[]\"}\n    try:\n        qs = json.loads(m.group(0))\n    except\
           \ Exception:\n        return {\"reply\": \"题目格式校验失败，已降级：请稍后重试。\", \"count\"\
           : \"0\", \"bank\": \"[]\"}\n    ok = []\n    for q in qs:\n        if not\
-          \ isinstance(q, dict): continue\n        qtype = q.get(\"type\")\n        if qtype not in (\"choice\", \"output_predict\", \"programming\"): continue\n        if q.get(\"knowledge_id\") not in WL: continue\n        if not isinstance(q.get(\"stem\"), str) or not q[\"stem\"].strip(): continue\n        if not isinstance(q.get(\"answer\", \"\"), str) or (qtype in (\"choice\", \"output_predict\") and not q.get(\"answer\", \"\").strip()): continue\n        if type(q.get(\"difficulty\")) is not int or not 1 <= q[\"difficulty\"] <= 3: continue\n        options = q.get(\"options\")\n        if not isinstance(options, list): continue\n        if qtype == \"choice\":\n            if len(options) != 4 or any(not isinstance(o, str) or not o.strip() for o in options): continue\n            if q[\"answer\"].strip().upper() not in (\"A\", \"B\", \"C\", \"D\"): continue\n            q[\"answer\"] = q[\"answer\"].strip().upper()\n            q[\"code\"] = \"\"\n        elif options: continue\n        if qtype == \"programming\":\n            ref_code = q.get(\"ref_code\", \"\")\n            cases = q.get(\"cases\")\n            if not isinstance(ref_code, str) or not ref_code.strip(): continue\n            if not isinstance(cases, list) or not 1 <= len(cases) <= 20: continue\n            if any(not isinstance(tc, dict) or not isinstance(tc.get(\"input\"), str) or not isinstance(tc.get(\"expected\"), str) for tc in cases): continue\n            q[\"code\"] = \"\"\n            q[\"ref_code\"] = fix_nl(ref_code)\n            q[\"answer\"] = q[\"ref_code\"]\n        if not q.get(\"stem\") or not q.get(\"\
+          \ isinstance(q, dict): continue\n        qtype = q.get(\"type\")\n        if qtype not in (\"choice\", \"output_predict\", \"programming\"): continue\n        if q.get(\"knowledge_id\") not in WL: continue\n        if not isinstance(q.get(\"stem\"), str) or not q[\"stem\"].strip(): continue\n        if not isinstance(q.get(\"explanation\"), str) or not q[\"explanation\"].strip(): continue\n        if not isinstance(q.get(\"answer\", \"\"), str) or (qtype in (\"choice\", \"output_predict\") and not q.get(\"answer\", \"\").strip()): continue\n        if type(q.get(\"difficulty\")) is not int or not 1 <= q[\"difficulty\"] <= 3: continue\n        options = q.get(\"options\")\n        if not isinstance(options, list): continue\n        if qtype == \"choice\":\n            if len(options) != 4 or any(not isinstance(o, str) or not o.strip() for o in options): continue\n            if q[\"answer\"].strip().upper() not in (\"A\", \"B\", \"C\", \"D\"): continue\n            q[\"answer\"] = q[\"answer\"].strip().upper()\n            q[\"code\"] = \"\"\n        elif options: continue\n        if qtype == \"programming\":\n            ref_code = q.get(\"ref_code\", \"\")\n            cases = q.get(\"cases\")\n            if not isinstance(ref_code, str) or not ref_code.strip(): continue\n            if not isinstance(cases, list) or not 1 <= len(cases) <= 20: continue\n            if any(not isinstance(tc, dict) or not isinstance(tc.get(\"input\"), str) or not isinstance(tc.get(\"expected\"), str) for tc in cases): continue\n            q[\"code\"] = \"\"\n            q[\"ref_code\"] = fix_nl(ref_code)\n            q[\"answer\"] = q[\"ref_code\"]\n        if not q.get(\"stem\") or not q.get(\"\
           answer\"): continue\n        if q.get(\"type\") == \"choice\" and len(q.get(\"\
           options\") or []) != 4: continue\n        if qtype == \"output_predict\":\n            codec = q.get(\"code\", \"\")\n            if not isinstance(codec, str): continue\n            if not codec.strip():\n                cm = re.search(r\"#include[\\s\\S]*\", q[\"stem\"])\n                codec = cm.group(0) if cm else \"\"\n            if not codec.strip(): continue\n            q[\"code\"] = fix_nl(codec)\n        q[\"stem\"] = fix_nl(q[\"stem\"\
           ])\n        q[\"answer\"] = fix_nl(str(q[\"answer\"]))\n        if q.get(\"\
@@ -856,7 +858,7 @@ workflow:
           \ + \". [\" + str(q.get(\"knowledge_id\", \"\")) + \" | 难度\" + str(q.get(\"\
           difficulty\", 1)) + \"] \" + q[\"stem\"])\n        if q.get(\"type\") == \"output_predict\":\n            lines.append(\"```c\\n\" + q[\"code\"].strip() + \"\\n```\")\n        for op in q.get(\"options\"\
           ) or []:\n            lines.append(\"   \" + op)\n    lines.append(\"\\\
-          n作答后直接回复（如“第1题选B”、给出程序输出或提交完整 C 代码），我会判题并更新掌握度。答案先不公布哦。\")\n    return {\"reply\"\
+          n作答后每次只提交一道题（如“第1题选B”、给出程序输出或提交完整 C 代码），我会判题并更新掌握度；一次提交多题时会提示你分开作答。答案先不公布哦。\")\n    return {\"reply\"\
           : \"\\n\".join(lines), \"count\": str(len(ok)), \"bank\": json.dumps(ok,\
           \ ensure_ascii=False)}"
         code_language: python3
@@ -1011,9 +1013,11 @@ workflow:
           text: '你是 C 语言助教的判题信息抽取器。结合上下文最近一次练习列表和学生最新消息，只输出一个 JSON 对象：
 
             {"question_no": 题号数字(找不到填0), "knowledge_id": "知识点编号", "type": "choice
-            或 output_predict 或 programming", "student_answer": "学生作答内容", "code": "相关C代码"}
+            或 output_predict 或 programming", "student_answer": "学生作答内容", "code": "相关C代码", "answer_count": 本次涉及的题目数量}
 
             规则：
+
+            - 当前每次只判一道题。若一条消息同时作答或跳过多题，answer_count 填实际涉及的题数（包括“不会/跳过”），其余字段仍填写第一题；不要自行丢弃后续题目。
 
             - 回复选项字母→choice，student_answer=字母，code=""
 
@@ -1066,12 +1070,12 @@ workflow:
           \         i += 2\n            continue\n        out.append(c)\n        i\
           \ += 1\n    return \"\".join(out)\ndef main(raw: str, last_practice: str)\
           \ -> dict:\n    empty = {\"body\": \"{}\", \"knowledge_id\": \"\", \"ptype\"\
-          : \"\", \"student_answer\": \"\", \"correct_answer\": \"\", \"question_summary\"\
+          : \"\", \"student_answer\": \"\", \"correct_answer\": \"\", \"explanation\": \"\", \"question_summary\"\
           : \"\", \"l1_correct\": \"\", \"l1_feedback\": \"\", \"matched\": \"false\"\
           }\n    m = re.search(r\"\\{[\\s\\S]*\\}\", raw or \"\")\n    if not m:\n\
           \        return dict(empty, l1_feedback=\"没听懂你的作答。请回复如“第1题选B”，或先让我出题。\"\
           )\n    try:\n        d = json.loads(m.group(0))\n    except Exception:\n\
-          \        return dict(empty, l1_feedback=\"作答解析失败，请回复如“第1题选B”。\")\n    try:\n\
+          \        return dict(empty, l1_feedback=\"作答解析失败，请回复如“第1题选B”。\")\n    try:\n        answer_count = int(d.get(\"answer_count\", 1))\n    except Exception:\n        answer_count = 1\n    if answer_count > 1:\n        return dict(empty, l1_feedback=\"检测到一次提交了多题。当前每次只判一道，本次未判题、未记录成绩；请按“第1题选B”的方式逐题分开提交。\")\n    try:\n\
           \        bank = json.loads(last_practice or \"[]\")\n    except Exception:\n\
           \        bank = []\n    no = 0\n    try:\n        no = int(d.get(\"question_no\"\
           ) or 0)\n    except Exception:\n        no = 0\n    q = bank[no - 1] if\
@@ -1082,9 +1086,8 @@ workflow:
           \    kid = q.get(\"knowledge_id\", \"\")\n    if kid not in WL: kid = \"\
           \"\n    qtype = q.get(\"type\", \"choice\")\n    if d.get(\"type\") == \"programming\": qtype = \"programming\"\n    sa = str(d.get(\"student_answer\"\
           , \"\")).strip()\n    codec = str(d.get(\"code\", \"\")).strip()\n    codec = str(q.get(\"code\") or codec).strip()\n    ans\
-          \ = str(q.get(\"answer\") or q.get(\"ref_code\") or \"\").strip()\n    summary = str(q.get(\"stem\"\
-          , \"\"))[:120]\n    base = {\"knowledge_id\": kid, \"student_answer\": codec if qtype == \"programming\" else sa,\
-          \ \"correct_answer\": ans, \"question_summary\": summary, \"matched\": \"\
+          \ = str(q.get(\"answer\") or q.get(\"ref_code\") or \"\").strip()\n    stem = str(q.get(\"stem\", \"\")).strip()\n    parts = [stem]\n    if qtype == \"choice\":\n        parts.extend(str(o) for o in q.get(\"options\") or [])\n    elif qtype == \"output_predict\" and codec and codec not in stem:\n        parts.append(\"```c\\n\" + codec + \"\\n```\")\n    summary = \"\\n\".join(parts)[:4000]\n    explanation = str(q.get(\"explanation\") or \"\").strip()\n    base = {\"knowledge_id\": kid, \"student_answer\": codec if qtype == \"programming\" else sa,\
+          \ \"correct_answer\": ans, \"question_summary\": summary, \"explanation\": explanation, \"matched\": \"\
           true\"}\n    if qtype == \"choice\":\n        body = {\"type\": \"choice\"\
           , \"student_answer\": sa, \"answer\": ans}\n        ok = sa.upper() == ans.upper()\
           \ and sa != \"\"\n        fb = \"回答正确 ✅\" if ok else \"回答错误 ❌ 正确答案是 \" +\
@@ -1102,6 +1105,9 @@ workflow:
             children: null
             type: string
           correct_answer:
+            children: null
+            type: string
+          explanation:
             children: null
             type: string
           knowledge_id:
@@ -1191,7 +1197,7 @@ workflow:
           \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\ndef main(http_body: str, status: int, knowledge_id: str,\
           \ ptype: str, matched: str, student_answer: str, correct_answer: str, question_summary:\
-          \ str, l1_correct: str, l1_feedback: str, records: str, mistakes: str) ->\
+          \ str, l1_correct: str, l1_feedback: str, records: str, mistakes: str, explanation: str = \"\") ->\
           \ dict:\n    try: rs = json.loads(records or \"[]\")\n    except Exception:\
           \ rs = []\n    try: ms = json.loads(mistakes or \"[]\")\n    except Exception:\
           \ ms = []\n    now = time.time()\n    def score(kid):\n        num = den\
@@ -1203,13 +1209,13 @@ workflow:
           \ or \"请先让我出题，再回复你的答案。\", \"new_records\": json.dumps(rs, ensure_ascii=False),\
           \ \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if ptype == \"choice\" and not correct_answer.strip():\n        return {\"reply\": \"判题配置错误：未提供标准答案，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    correct = None\n\
           \    feedback = \"\"\n    try:\n        resp = json.loads(http_body or \"\
-          {}\")\n    except Exception:\n        resp = {}\n    if status == 200 and isinstance(resp, dict) and resp:\n        feedback = str(resp.get(\"feedback\", \"\"))\n        if ptype == \"compile_check\" or resp.get(\"evaluated\") is False or resp.get(\"error_type\") in (\"judge_unavailable\", \"sandbox_unavailable\", \"judge_timeout\", \"sandbox_error\", \"invalid_judge_response\"):\n            correct = None\n        elif type(resp.get(\"correct\")) is bool:\n            correct = resp[\"correct\"]\n        else:\n            feedback = \"判题服务返回了无法识别的结果，本次不计成绩。\"\n        detail = resp.get(\"detail\", {})\n        if ptype == \"output_predict\" and isinstance(detail, dict) and detail.get(\"compile_ok\") is False:\n            correct = None\n            feedback = \"题目代码未通过编译，本次不计成绩。请重新出题后再作答。\"\n    elif ptype == \"choice\" and l1_correct in (\"true\", \"false\"):\n        correct = l1_correct == \"true\"\n        feedback = l1_feedback + \"（本地判题）\"\n    else:\n        feedback = \"判题服务暂时不可用，选择题可本地判，代码判题请稍后重试。\"\n    if correct is None:\n        if not feedback:\n            feedback = \"本次未完成判题，请稍后重试。\"\n        if \"不计成绩\" not in feedback:\n            feedback += \"\\n本次不计成绩，不会写入错题本。\"\n        return {\"reply\": feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if knowledge_id not in WL:\n        return {\"reply\": feedback + \"\\n知识点未识别，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    before = score(knowledge_id)\n\
+          {}\")\n    except Exception:\n        resp = {}\n    if status == 200 and isinstance(resp, dict) and resp:\n        feedback = str(resp.get(\"feedback\", \"\"))\n        if ptype == \"compile_check\" or resp.get(\"evaluated\") is False or resp.get(\"error_type\") in (\"judge_unavailable\", \"sandbox_unavailable\", \"judge_timeout\", \"sandbox_error\", \"invalid_judge_response\"):\n            correct = None\n        elif type(resp.get(\"correct\")) is bool:\n            correct = resp[\"correct\"]\n        else:\n            feedback = \"判题服务返回了无法识别的结果，本次不计成绩。\"\n        detail = resp.get(\"detail\", {})\n        if ptype == \"output_predict\" and isinstance(detail, dict) and detail.get(\"compile_ok\") is False:\n            correct = None\n            feedback = \"题目代码未通过编译，本次不计成绩。请重新出题后再作答。\"\n    elif ptype == \"choice\" and l1_correct in (\"true\", \"false\"):\n        correct = l1_correct == \"true\"\n        feedback = l1_feedback + \"（本地判题）\"\n    else:\n        feedback = \"判题服务暂时不可用，选择题可本地判，代码判题请稍后重试。\"\n    if correct is None:\n        if not feedback:\n            feedback = \"本次未完成判题，请稍后重试。\"\n        if \"不计成绩\" not in feedback:\n            feedback += \"\\n本次不计成绩，不会写入错题本。\"\n        return {\"reply\": feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if knowledge_id not in WL:\n        return {\"reply\": feedback + \"\\n知识点未识别，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if ptype == \"choice\":\n        feedback = (\"回答正确 ✅\" if correct else \"回答错误 ❌\") + (\"（本地判题）\" if status != 200 else \"\")\n    feedback += \"\\n题目：\" + (question_summary or \"未提供\")\n    feedback += \"\\n你的答案：\" + (student_answer or \"未提供\")\n    feedback += \"\\n正确答案：\" + (correct_answer or \"未提供\")\n    feedback += \"\\n解析：\" + (explanation or \"暂无解析\")\n    before = score(knowledge_id)\n\
           \    rs.append({\"knowledge_id\": knowledge_id, \"correct\": correct, \"\
           ts\": now})\n    after = score(knowledge_id)\n    b = \"未评估\" if before\
           \ is None else str(before)\n    a = \"未评估\" if after is None else str(after)\n\
           \    feedback += \"\\n\U0001F4CA \" + knowledge_id + \" 掌握度：\" + b + \"\
           \ → \" + a\n    if not correct:\n        ms.append({\"question\": question_summary,\
-          \ \"my_answer\": student_answer, \"correct_answer\": correct_answer, \"\
+          \ \"my_answer\": student_answer, \"correct_answer\": correct_answer, \"explanation\": explanation, \"\
           reason\": \"练习判题判定错误，自动回流错题本\", \"knowledge_id\": knowledge_id, \"ts\":\
           \ now})\n        feedback += \"\\n❌ 已自动记入错题本。\"\n    return {\"reply\":\
           \ feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\"\
@@ -1269,6 +1275,10 @@ workflow:
           - grade_prep
           - l1_feedback
           variable: l1_feedback
+        - value_selector:
+          - grade_prep
+          - explanation
+          variable: explanation
         - value_selector:
           - conversation
           - records
@@ -1441,9 +1451,9 @@ workflow:
           \ {\"reply\": \"错题本还是空的 \U0001F389 说“帮我记录一道错题”开始积累，或先让我出几道练习题。\"}\n    lines\
           \ = [\"\U0001F4D5 你的错题本（共 \" + str(len(ms)) + \" 条，最近 \" + str(min(10, len(ms)))\
           \ + \" 条）：\"]\n    for i, m in enumerate(ms[-10:][::-1], 1):\n        lines.append(str(i)\
-          \ + \". \" + str(m.get(\"question\", \"\"))[:100])\n        lines.append(\"\
+          \ + \". \" + str(m.get(\"question\", \"\")))\n        lines.append(\"\
           \   我的答案：\" + str(m.get(\"my_answer\", \"\")) + \" → 正确：\" + str(m.get(\"\
-          correct_answer\", \"\")))\n        lines.append(\"   知识点：\" + (m.get(\"\
+          correct_answer\", \"\")))\n        lines.append(\"   解析：\" + str(m.get(\"explanation\") or \"暂无解析\"))\n        lines.append(\"   知识点：\" + (m.get(\"\
           knowledge_id\") or \"未归类\") + (\"　原因：\" + str(m.get(\"reason\", \"\"))[:60]\
           \ if m.get(\"reason\") else \"\"))\n    dist = {}\n    for m in ms:\n  \
           \      k = m.get(\"knowledge_id\") or \"未归类\"\n        dist[k] = dist.get(k,\

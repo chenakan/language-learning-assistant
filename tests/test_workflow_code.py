@@ -94,7 +94,8 @@ class TestWorkflowCode(unittest.TestCase):
         question = {
             "knowledge_id": "basics.format_io", "type": "programming",
             "stem": "编写程序", "code": "", "options": [], "answer": "",
-            "difficulty": 1, "ref_code": "int main(void){return 0;}",
+            "explanation": "程序应返回 0", "difficulty": 1,
+            "ref_code": "int main(void){return 0;}",
             "cases": [{"input": "", "expected": ""}],
         }
         invalid_cases = [
@@ -118,6 +119,74 @@ class TestWorkflowCode(unittest.TestCase):
         result = node_main("gen_check")(raw)
         self.assertEqual(result["count"], "0")
 
+    def test_choice_feedback_and_mistake_include_question_and_explanation(self):
+        options = ["A. 指针总是占 8 字节", "B. 数组名永远可以自增",
+                   "C. 数组名在多数表达式中会转换为指向首元素的指针",
+                   "D. 指针和数组完全相同"]
+        explanation = "数组名在多数表达式中会退化为首元素指针，但它不是可修改的指针变量。"
+        bank = json.dumps([{
+            "knowledge_id": "pointer.array_relation", "type": "choice",
+            "stem": "以下关于指针的描述中，哪一项是正确的？",
+            "options": options, "answer": "C", "explanation": explanation,
+            "difficulty": 1, "code": "",
+        }], ensure_ascii=False)
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.array_relation",
+                          "type": "choice", "student_answer": "B", "code": "",
+                          "answer_count": 1})
+        prepared = node_main("grade_prep")(raw, bank)
+        self.assertIn(options[3], prepared["question_summary"])
+        self.assertEqual(prepared["explanation"], explanation)
+        server_response = json.dumps({"correct": False, "evaluated": True,
+                                      "feedback": "回答错误 ❌ 正确答案是 C。"}, ensure_ascii=False)
+        for status, http_body in ((200, server_response), (503, "{}")):
+            with self.subTest(status=status):
+                graded = node_main("grade_result")(
+                    http_body, status, prepared["knowledge_id"], prepared["ptype"],
+                    prepared["matched"], prepared["student_answer"], prepared["correct_answer"],
+                    prepared["question_summary"], prepared["l1_correct"], prepared["l1_feedback"],
+                    "[]", "[]", prepared["explanation"])
+                reply = graded["reply"]
+                for expected in ("题目：", "你的答案：B", "正确答案：C", "解析：" + explanation):
+                    self.assertIn(expected, reply)
+                self.assertNotIn("正确答案是 C。", reply)
+                if status == 503:
+                    self.assertIn("（本地判题）", reply)
+                mistake = json.loads(graded["new_mistakes"])[0]
+                self.assertEqual(mistake["explanation"], explanation)
+                self.assertIn(options[3], mistake["question"])
+                listed = node_main("mistake_list")(graded["new_mistakes"])["reply"]
+                self.assertIn(options[3], listed)
+                self.assertIn("解析：" + explanation, listed)
+
+    def test_multiple_answers_are_not_partially_graded(self):
+        bank = json.dumps([{
+            "knowledge_id": "pointer.basic", "type": "choice", "stem": f"第{i}题",
+            "options": ["A", "B", "C", "D"], "answer": "C", "difficulty": 1,
+        } for i in range(1, 4)], ensure_ascii=False)
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
+                          "type": "choice", "student_answer": "B", "code": "",
+                          "answer_count": 3})
+        prepared = node_main("grade_prep")(raw, bank)
+        self.assertEqual(prepared["matched"], "false")
+        self.assertEqual(prepared["body"], "{}")
+        result = node_main("grade_result")(
+            "{}", 400, prepared["knowledge_id"], prepared["ptype"], prepared["matched"],
+            prepared["student_answer"], prepared["correct_answer"], prepared["question_summary"],
+            prepared["l1_correct"], prepared["l1_feedback"], "[]", "[]")
+        self.assertIn("逐题分开提交", result["reply"])
+        self.assertIn("未判题", result["reply"])
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+
+    def test_generator_requires_explanation(self):
+        raw = json.dumps([{
+            "knowledge_id": "pointer.basic", "type": "choice", "stem": "题",
+            "options": ["A", "B", "C", "D"], "answer": "A", "explanation": "",
+            "difficulty": 1, "code": "",
+        }])
+        result = node_main("gen_check")(raw)
+        self.assertEqual(result["count"], "0")
+
     def test_grade_prep_uses_saved_output_code(self):
         code = "#include <stdio.h>\nint main(void){printf(\"20\");return 0;}"
         raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
@@ -127,6 +196,7 @@ class TestWorkflowCode(unittest.TestCase):
                             "code": code, "difficulty": 1}], ensure_ascii=False)
         result = node_main("grade_prep")(raw, bank)
         self.assertEqual(json.loads(result["body"])["code"], code)
+        self.assertIn(code, result["question_summary"])
 
     def test_grade_prep_honors_programming_submission(self):
         raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
