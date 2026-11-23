@@ -1,12 +1,20 @@
-"""统一接口层（五号位 · 与四号位 Dify 工作流对接版）。
+"""统一接口层（五号位 · Dify 直连版）。
 
 约定：
 - 环境变量 USE_MOCK=1 时全部返回假数据，页面不依赖后端即可演示完整闭环。
-- Dify 就绪后，把 USE_MOCK 设为 0、DIFY_API_KEY / DIFY_BASE_URL 配好即可。
+- 真实模式（USE_MOCK=0）下全部接口统一走 Dify 对话 API（chat-messages，阻塞模式），
+  不再依赖早期自研后端（localhost:8000 已下线）。
+- 需要 DIFY_API_KEY / DIFY_BASE_URL 两个环境变量（docker compose 场景默认
+  http://nginx/v1，即 Dify 的 nginx 服务）。
 - 字段与 docs/interface-contract.md 及四号位数据契约保持一致。
 
+Dify 会话保持（重要）：
+- Dify 返回的 conversation_id 会保存在 Streamlit session_state 中，后续问答 /
+  错题抽取 / 出题 / 判题沿用同一会话，「上次的错题」等上下文才记得住。
+- 问答页「清空对话」按钮需同时调用 reset_conversation() 开启新会话。
+
 五号位核心职责：
-1. 解析 Dify 对话响应中的 JSON（学习报告、学习目标等）
+1. 解析 Dify 对话响应中的 JSON（错题 / 题目 / 判题 / 学习报告 / 学习目标）
 2. 展示数据，不重复计算掌握度
 3. 处理 null、空数组、时间戳、空值等边界
 """
@@ -21,39 +29,45 @@ import requests
 import mock
 
 # ---------- 配置 ----------
-API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000")
-DIFY_BASE_URL = os.getenv("DIFY_BASE_URL", "http://localhost/v1")
+DIFY_BASE_URL = os.getenv("DIFY_BASE_URL", "http://nginx/v1")
 DIFY_API_KEY = os.getenv("DIFY_API_KEY", "")
 DIFY_USER = os.getenv("DIFY_USER", "student-demo")
 USE_MOCK = os.getenv("USE_MOCK", "1") == "1"
-TIMEOUT = int(os.getenv("API_TIMEOUT", "60"))
+TIMEOUT = int(os.getenv("API_TIMEOUT", "120"))
 
-# 学科护栏：C 语言之外的问题拒答（演示模式模拟编排的「超范围」分支）
+# 学科护栏：C 语言之外的问题拒答（演示模式模拟编排的「超范围」分支；
+# 真实模式由 Dify 编排的护栏分支拒答，前端只透传 answer）
 _OUT_OF_SCOPE = ("情书", "数学题", "物理", "化学", "英语语法", "股票", "基金",
                  "写诗", "游戏", "python", "java", "javascript", "聊天")
+
+# 错误类型枚举（契约 §4.3 / §6.3）
+_ERROR_TYPES = ("概念混淆", "审题不清", "计算失误", "方法选择错误", "记忆偏差")
 
 # 会话状态（演示模式用内存，真实模式依赖 Dify 会话变量）
 _learning_goals = []  # 演示模式下的学习目标缓存
 
+# Dify 会话 ID 的模块级兜底（非 Streamlit 环境调用时退化使用）
+_module_conversation_id = ""
+
 
 # ---------- 内部工具 ----------
 
-def _post(path: str, payload: dict) -> dict:
-    resp = requests.post(f"{API_BASE_URL}{path}", json=payload, timeout=TIMEOUT)
-    resp.raise_for_status()
-    return resp.json()
-
-
-def _dify_chat(message: str, inputs: dict = None, conversation_id: str = "") -> dict:
+def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None) -> dict:
     """调用 Dify 对话 API（阻塞模式，等完整响应后返回）。
-    返回：{ answer, conversation_id, ... }
+
+    - conversation_id 传 None 时自动沿用当前保存的会话（跨页面上下文连续）；
+      传 "" 则强制开启新会话。
+    - 返回 Dify 原始响应 dict：{ answer, conversation_id, metadata, ... }，
+      并把 conversation_id 保存下来供后续调用复用。
     """
+    if conversation_id is None:
+        conversation_id = get_conversation_id()
     headers = {"Authorization": f"Bearer {DIFY_API_KEY}", "Content-Type": "application/json"}
     payload = {
         "inputs": inputs or {},
         "query": message,
         "response_mode": "blocking",
-        "conversation_id": conversation_id,
+        "conversation_id": conversation_id or "",
         "user": DIFY_USER,
     }
     resp = requests.post(
@@ -63,7 +77,42 @@ def _dify_chat(message: str, inputs: dict = None, conversation_id: str = "") -> 
         timeout=TIMEOUT,
     )
     resp.raise_for_status()
-    return resp.json()
+    data = resp.json()
+    save_conversation_id(data.get("conversation_id", "") or "")
+    return data
+
+
+def get_conversation_id() -> str:
+    """取当前保存的 Dify 会话 ID（每个浏览器会话对应一条 Dify 会话）。"""
+    try:
+        import streamlit as st
+        return st.session_state.get("dify_conversation_id", "") or ""
+    except Exception:
+        return _module_conversation_id
+
+
+def save_conversation_id(conversation_id: str) -> None:
+    """保存 Dify 返回的 conversation_id，后续调用沿用同一会话。"""
+    global _module_conversation_id
+    if not conversation_id:
+        return
+    _module_conversation_id = conversation_id
+    try:
+        import streamlit as st
+        st.session_state["dify_conversation_id"] = conversation_id
+    except Exception:
+        pass
+
+
+def reset_conversation() -> None:
+    """丢弃当前 Dify 会话（问答页「清空对话」按钮调用），下一次调用自动开新会话。"""
+    global _module_conversation_id
+    _module_conversation_id = ""
+    try:
+        import streamlit as st
+        st.session_state.pop("dify_conversation_id", None)
+    except Exception:
+        pass
 
 
 def _safe_json_loads(text: str):
@@ -79,10 +128,62 @@ def _safe_json_loads(text: str):
         return None
 
 
+def _extract_json(text: str):
+    """从 Dify answer 中提取第一个 JSON 对象。
+
+    兼容三种情况：
+    1. 整个 answer 就是 JSON
+    2. JSON 被 ```json 代码块包裹
+    3. JSON 前后有多余解释文字（取第一个花括号平衡块）
+    都失败则返回 None。
+    """
+    if not text or not isinstance(text, str):
+        return None
+    s = text.strip()
+    if s.startswith("```"):
+        s = "\n".join(line for line in s.splitlines()
+                      if not line.strip().startswith("```")).strip()
+    payload = _safe_json_loads(s)
+    if payload is not None:
+        return payload
+    start = s.find("{")
+    while start != -1:
+        depth = 0
+        end = -1
+        for i in range(start, len(s)):
+            if s[i] == "{":
+                depth += 1
+            elif s[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = i
+                    break
+        if end == -1:
+            break
+        payload = _safe_json_loads(s[start:end + 1])
+        if payload is not None:
+            return payload
+        start = s.find("{", start + 1)
+    return None
+
+
+def _guess_knowledge_id(*texts: str) -> str:
+    """在检索片段文本里匹配知识点白名单编号（命中不到则返回空串）。"""
+    joined = " ".join(t or "" for t in texts)
+    for kid in mock.KNOWLEDGE_IDS:
+        if kid in joined:
+            return kid
+    return ""
+
+
 # ---------- 知识点问答 ----------
 
 def chat(question: str) -> dict:
-    """知识点问答（RAG + 引用）。出参：answer / citations / latency_ms / model"""
+    """知识点问答（RAG + 引用）。出参：answer / citations / latency_ms / model
+
+    真实模式：直连 Dify 对话 API；引用取自 metadata.retriever_resources；
+    超范围拒答由 Dify 编排的护栏分支完成，前端只透传 answer。
+    """
     if USE_MOCK:
         time.sleep(0.4)
         if any(k in question for k in _OUT_OF_SCOPE):
@@ -94,14 +195,38 @@ def chat(question: str) -> dict:
                         "latency_ms": 1620, "model": "mock-llm"}
         data = dict(mock.MOCK_CHAT_DEFAULT)
         return {**data, "followups": [], "latency_ms": 900, "model": "mock-llm"}
-    return _post("/api/chat", {"question": question})
+
+    # 真实 Dify 调用（沿用当前会话，保证多轮上下文）
+    start = time.time()
+    resp = _dify_chat(question)
+    latency_ms = int((time.time() - start) * 1000)
+    answer = (resp.get("answer") or "").strip()
+
+    # RAG 引用：Dify 阻塞响应在 metadata.retriever_resources 中给出命中片段
+    citations = []
+    metadata = resp.get("metadata") or {}
+    for r in metadata.get("retriever_resources") or []:
+        content = (r.get("content") or "").strip()
+        citations.append({
+            "knowledge_id": _guess_knowledge_id(r.get("document_name", ""), content),
+            "title": r.get("document_name") or "知识库片段",
+            "snippet": content[:120],
+        })
+
+    return {
+        "answer": answer,
+        "citations": citations,
+        "followups": [],  # 追问建议当前由编排侧承载，契约未约定字段，置空
+        "latency_ms": latency_ms,
+        "model": resp.get("model") or "dify",
+    }
 
 
 # ---------- 错题抽取 ----------
 
 def extract_mistake(text: str) -> dict:
     """错题抽取（Mistake 结构，与编排层一致）。
-    出参：question / my_answer / correct_answer / reason / knowledge_id
+    出参：question / my_answer / correct_answer / reason / error_type / knowledge_id
     """
     if USE_MOCK:
         time.sleep(0.5)
@@ -116,28 +241,89 @@ def extract_mistake(text: str) -> dict:
         data["correct_answer"] = ""
         data["error_type"] = mock.error_type_of(data.get("reason", ""))
         return data
-    return _post("/api/analyze_mistake", {"text": text})
+
+    # 真实 Dify 调用：用提示词触发「错题分析」编排，解析返回 JSON
+    prompt = (
+        "【错题抽取】请分析下面这条学生错题，只输出一个 JSON 对象，字段："
+        "question（题干）/ my_answer（学生答案，未提及则空串）/ "
+        "correct_answer（正确答案，未提及则空串）/ reason（错误原因分析）/ "
+        "error_type（只能为：概念混淆/审题不清/计算失误/方法选择错误/记忆偏差/待分析）/ "
+        "knowledge_id（团队知识点白名单中的 ID，无法归类置空串）。"
+        "不得编造学生答案或正确答案。\n\n错题记录：" + text
+    )
+    resp = _dify_chat(prompt)
+    payload = _extract_json(resp.get("answer", "")) or {}
+
+    data = {
+        "question": str(payload.get("question") or "").strip() or text[:60],
+        "my_answer": str(payload.get("my_answer") or "").strip(),
+        "correct_answer": str(payload.get("correct_answer") or "").strip(),
+        "reason": str(payload.get("reason") or "").strip(),
+    }
+    error_type = str(payload.get("error_type") or "").strip()
+    if error_type not in _ERROR_TYPES + ("待分析",):
+        error_type = mock.error_type_of(data["reason"])
+    data["error_type"] = error_type
+    kid = str(payload.get("knowledge_id") or "").strip()
+    data["knowledge_id"] = kid if kid in mock.KNOWLEDGE_POINTS else ""
+    return data
 
 
 # ---------- AI 出题 ----------
 
 def generate_question(knowledge_id: str) -> dict:
-    """AI 出题（与 智能体层「出题助手」编排一致）。
+    """AI 出题（与智能体层「出题助手」编排一致）。
     出参：knowledge_id / type / stem / options / answer / explanation / difficulty
+    质量闸门：解析失败或缺关键字段时降级种子题库兜底。
     """
     if USE_MOCK:
         time.sleep(0.6)
         data = dict(mock.MOCK_GEN_QUESTIONS.get(knowledge_id, mock.MOCK_GEN_DEFAULT))
         data["knowledge_id"] = knowledge_id
         return data
-    return _post("/api/generate_question", {"knowledge_id": knowledge_id})
+
+    # 真实 Dify 调用
+    kp_name = mock.KNOWLEDGE_POINTS.get(knowledge_id, {}).get("name", knowledge_id)
+    prompt = (
+        f"【AI 出题】请针对知识点 {knowledge_id}（{kp_name}）出一道 C 语言练习题，"
+        "只输出一个 JSON 对象，字段："
+        "type（choice 或 output_predict）/ stem（题干）/ options（choice 题给 4 个选项，"
+        "output_predict 题为空数组）/ answer（choice 题为选项字母，output_predict 题为预期输出，"
+        "output_predict 题另附 code 字段，完整可运行 C 代码）/ explanation（解析）/ "
+        "difficulty（1-3）。"
+    )
+    resp = _dify_chat(prompt)
+    payload = _extract_json(resp.get("answer", "")) or {}
+
+    qtype = payload.get("type")
+    options = payload.get("options")
+    data = {
+        "knowledge_id": knowledge_id,
+        "type": qtype if qtype in ("choice", "output_predict") else "choice",
+        "stem": str(payload.get("stem") or "").strip(),
+        "options": [str(o) for o in options] if isinstance(options, list) else [],
+        "answer": str(payload.get("answer") or "").strip(),
+        "explanation": str(payload.get("explanation") or "").strip(),
+        "difficulty": payload.get("difficulty") if payload.get("difficulty") in (1, 2, 3) else 2,
+    }
+    if payload.get("code"):
+        data["code"] = str(payload["code"])
+
+    # 质量闸门：题干或答案缺失 → 降级种子题库（契约 §5.3）
+    if not data["stem"] or not data["answer"]:
+        fallback = dict(mock.MOCK_GEN_QUESTIONS.get(knowledge_id, mock.MOCK_GEN_DEFAULT))
+        fallback["knowledge_id"] = knowledge_id
+        return fallback
+    return data
 
 
 # ---------- 判题 ----------
 
 def grade(qid: str, answer: str, correct_answer: str = None) -> dict:
     """判题。出参：score / correct / error_type / mastery / feedback / analysis
-    演示模式：若前端提供 correct_answer 则本地比对；否则查种子题库。
+
+    真实模式优先走 Dify 判题；返回不是可解析 JSON 时本地比对兜底
+    （correct_answer 参数或种子题库），保证页面闭环不中断。
     """
     if USE_MOCK:
         time.sleep(0.3)
@@ -153,24 +339,75 @@ def grade(qid: str, answer: str, correct_answer: str = None) -> dict:
             "feedback": "回答正确，思路清晰。" if ok else "回答有误，看看解析，然后去错题本归因。",
             "analysis": "",
         }
-    return _post("/api/grade", {"qid": qid, "answer": answer})
+
+    # 真实 Dify 调用
+    prompt = (
+        f"【判题】题目编号：{qid}；学生作答：{answer}。"
+        "请判分并只输出一个 JSON 对象，字段："
+        "score（0-100）/ correct（true 或 false）/ "
+        "error_type（无/概念混淆/审题不清/计算失误/方法选择错误/记忆偏差）/ "
+        "feedback（一句话点评）/ analysis（解析）。"
+    )
+    if correct_answer is not None:
+        prompt += f" 该题正确答案：{correct_answer}。"
+    resp = _dify_chat(prompt)
+    payload = _extract_json(resp.get("answer", ""))
+
+    if payload is None:
+        # 兜底：本地比对，闭环不中断
+        ca = correct_answer
+        if ca is None:
+            q = next((x for x in mock.QUESTIONS if x["id"] == qid), None)
+            ca = q["answer"] if q else ""
+        ok = str(answer).strip().upper().startswith(str(ca).strip().upper())
+        return {
+            "score": 100 if ok else 0,
+            "correct": ok,
+            "error_type": "无" if ok else "待分析",
+            "mastery": None,
+            "feedback": "回答正确，思路清晰。" if ok else "回答有误，看看解析，然后去错题本归因。",
+            "analysis": "",
+        }
+
+    correct = bool(payload.get("correct"))
+    score = payload.get("score")
+    if not isinstance(score, (int, float)):
+        score = 100 if correct else 0
+    error_type = str(payload.get("error_type") or "").strip()
+    if error_type not in ("无",) + _ERROR_TYPES:
+        error_type = "无" if correct else "待分析"
+    mastery = payload.get("mastery")
+    return {
+        "score": int(score),
+        "correct": correct,
+        "error_type": error_type,
+        "mastery": mastery if isinstance(mastery, (int, float)) else None,
+        "feedback": str(payload.get("feedback") or "").strip(),
+        "analysis": str(payload.get("analysis") or "").strip(),
+    }
 
 
 # ---------- 健康检查 ----------
 
 def health() -> bool:
-    """后端连通性探测，供首页显示状态。"""
+    """Dify 连通性探测（服务 API GET /parameters），供首页显示状态。"""
     if USE_MOCK:
         return False
+    if not DIFY_API_KEY:
+        return False
     try:
-        r = requests.get(f"{API_BASE_URL}/health", timeout=3)
+        r = requests.get(
+            f"{DIFY_BASE_URL}/parameters",
+            headers={"Authorization": f"Bearer {DIFY_API_KEY}"},
+            timeout=5,
+        )
         return r.status_code == 200
     except Exception:
         return False
 
 
 # ============================================================
-#  以下为与四号位 Dify 工作流对接的新增接口（学习报告 + 学习目标）
+#  以下为与四号位 Dify 工作流对接的接口（学习报告 + 学习目标）
 # ============================================================
 
 # ---------- 学习报告 ----------
@@ -197,7 +434,7 @@ def fetch_learning_report() -> dict:
     answer = resp.get("answer", "")
 
     # 尝试解析 JSON
-    payload = _safe_json_loads(answer)
+    payload = _extract_json(answer)
     if payload is None:
         raise ValueError(f"学习报告响应不是有效 JSON：{answer[:200]}")
 
@@ -219,7 +456,7 @@ def parse_report_response(answer: str) -> dict:
     """手动解析 Dify answer 中的学习报告（供外部调用）。
     返回解析后的 payload 对象，或 None（如果不是报告响应）。
     """
-    payload = _safe_json_loads(answer)
+    payload = _extract_json(answer)
     if payload is None:
         return None
     if payload.get("type") != "learning_report" or payload.get("version") != 1:
@@ -309,7 +546,7 @@ def get_learning_goals() -> list:
     raw_goals = None
     try:
         resp = _dify_chat("查看我的学习目标")
-        payload = _safe_json_loads(resp.get("answer", ""))
+        payload = _extract_json(resp.get("answer", ""))
         if payload and payload.get("type") == "learning_goals":
             raw_goals = payload.get("goals", []) or []
     except Exception:

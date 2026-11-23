@@ -102,12 +102,12 @@ st.write("")
 st.info("👉 直接点左侧边栏的页面名称进入对应功能。")
 
 with st.expander("当前运行模式说明"):
-    st.write(f"- 接口地址：`{api.API_BASE_URL}`")
     st.write(f"- Dify 地址：`{api.DIFY_BASE_URL}`")
+    st.write(f"- Dify 会话：{api.get_conversation_id() or '（尚未建立）'}（问答/错题/出题/判题共用，清空对话即重置）")
     mock_status = "开启" if api.USE_MOCK else "关闭"
     st.write(f"- 假数据模式：`{mock_status}`")
     st.write(f"- 本地数据库：`{state.DB_PATH}`（错题/练习/掌握度/目标 跨会话保留）")
-    st.code("USE_MOCK=0 DIFY_API_KEY=xxx DIFY_BASE_URL=xxx streamlit run main.py", language="bash")
+    st.code("USE_MOCK=0 DIFY_API_KEY=xxx DIFY_BASE_URL=http://nginx/v1 streamlit run main.py", language="bash")
     if st.button("♻ 重置演示数据（清空本地库并重灌演示画像）"):
         state.reset_demo()
         st.rerun()

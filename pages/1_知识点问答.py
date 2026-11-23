@@ -50,6 +50,7 @@ with st.sidebar:
     st.divider()
     if st.button("🧹 清空对话", width="stretch"):
         st.session_state.msgs = []
+        api.reset_conversation()  # 同时丢弃 Dify 会话，下次提问自动开启新会话
         st.rerun()
     st.divider()
     st.markdown(
