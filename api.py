@@ -21,6 +21,7 @@ Dify 会话保持（重要）：
 
 import json
 import os
+import re
 import time
 from datetime import datetime
 
@@ -206,6 +207,7 @@ def fetch_history(limit: int = 20) -> list:
                     "title": res.get("document_name") or "知识库片段",
                     "snippet": content[:120],
                 })
+            a = humanize_answer(a, has_citations=bool(cites))
             msgs.append({
                 "role": "assistant",
                 "content": a,
@@ -278,6 +280,171 @@ def _guess_knowledge_id(*texts: str) -> str:
     return ""
 
 
+# ---------- 回答净化：聊天里只给人看的东西 ----------
+
+_IMG_MD = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_IMG_HTML = re.compile(r"<img\b[^>]*>", re.I)
+_IMG_LINK = re.compile(
+    r"\[([^\]]*)\]\(([^)]+\.(?:png|jpe?g|gif|webp|svg))[^)]*\)", re.I)
+_IMG_TIP = "🖼 图片未在聊天中显示，请到「学习报告」页查看"
+
+# 回答正文末尾的「引用：kid1, kid2」行（契约 §6.4 的引用格式）
+_CITE_LINE = re.compile(r"^\s*引用\s*[:：]\s*([A-Za-z0-9_.]+(?:\s*[,，、]\s*[A-Za-z0-9_.]+)*)\s*$", re.M)
+
+# 结构化 JSON 类型 → 页面引导语
+_TYPE_HINTS = {
+    "learning_report": "📊 完整报告请到「学习报告」页查看。",
+    "learning_goals": "🎯 目标详情请到「学习目标」页查看。",
+}
+
+
+def knowledge_label(kid: str):
+    """知识点 ID → 中文名；白名单外的 ID 返回 None（不原样露出）。"""
+    kp = mock.KNOWLEDGE_POINTS.get(kid)
+    return kp["name"] if kp else None
+
+
+_FENCE_BLOCK = re.compile(r"```.*?```", re.S)
+
+
+def _find_json_span(text: str, from_pos: int = 0):
+    """在 from_pos 之后定位第一个可解析的 {...} JSON 对象块。
+
+    返回 (start, end, payload)；找不到返回 (None, None, None)。
+    与 _extract_json 的区别：给出 span 位置，便于把 JSON 块从正文里
+    原位替换掉（回答可能是「解释文字 + JSON」或「JSON + 解释文字」）。
+    """
+    start = text.find("{", from_pos)
+    while start != -1:
+        depth = 0
+        end = -1
+        for i in range(start, len(text)):
+            ch = text[i]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    end = i
+                    break
+        if end == -1:
+            return None, None, None
+        payload = _safe_json_loads(text[start:end + 1])
+        if payload is not None:
+            return start, end, payload
+        start = text.find("{", start + 1)
+    return None, None, None
+
+
+def _is_protocol_json(payload) -> bool:
+    """判断是否为团队数据契约里的结构化 JSON（带 type 且带业务字段）。"""
+    if not isinstance(payload, dict) or not payload.get("type"):
+        return False
+    return any(k in payload for k in ("reply", "report", "goals", "version"))
+
+
+def _strip_structured_json(s: str) -> str:
+    """把正文里混有的结构化 JSON 块（learning_report / learning_goals 等）
+    原位替换为「reply + 页面引导语」。
+
+    - JSON 块在正文任意位置都能被处理（修复：只在开头判断导致整段
+      原始 JSON 泄漏到聊天里）；
+    -  fenced 代码块先整体占位保护，C 代码里的花括号不会被误扫；
+    - 非协议 JSON（如数学集合写法）原样保留，跳过往后找。
+    """
+    fenced = []
+
+    def _hold(m):
+        fenced.append(m.group(0))
+        return f"\x00F{len(fenced) - 1}\x00"
+
+    s = _FENCE_BLOCK.sub(_hold, s)
+
+    pos = 0
+    for _ in range(5):  # 最多处理 5 个协议块，防御异常输入死循环
+        start, end, payload = _find_json_span(s, pos)
+        if payload is None:
+            break
+        if not _is_protocol_json(payload):
+            pos = end + 1  # 不是协议 JSON，跳过往后找
+            continue
+        t = payload.get("type")
+        reply = str(payload.get("reply") or "").strip()
+        hint = _TYPE_HINTS.get(t, "已处理完成，请到对应页面查看结果。")
+        rest = (s[:start] + s[end + 1:]).strip()
+        # 空白归一化后取 reply 开头做判重探针：模型常把 reply 原文
+        # 又贴在 JSON 前面（可能只贴了开头一段、换行略有差异），
+        # 整段子串判断会漏掉这种重复
+        squash = lambda x: re.sub(r"\s+", "", x)
+        probe = squash(reply)[:15] if reply else ""
+        if reply and (not probe or probe not in squash(rest)):
+            seg = (reply + "\n\n" + hint).strip()
+        else:
+            seg = hint
+        s = (s[:start] + seg + s[end + 1:]).strip()
+        pos = start + len(seg)
+
+    return re.sub(r"\x00F(\d+)\x00", lambda m: fenced[int(m.group(1))], s)
+
+
+def _strip_images(s: str) -> str:
+    """聊天里渲染不了的图片 → 只在首个图片位置留一句提示，其余清除。
+
+    覆盖三种形态：markdown 图片 ![]()、HTML <img>、指向图片文件的
+    markdown 链接 []()。多条提示合并成一条，避免页面显得乱。
+    """
+    matches = []
+    for pat in (_IMG_MD, _IMG_HTML, _IMG_LINK):
+        matches.extend(pat.finditer(s))
+    if not matches:
+        return s
+    matches.sort(key=lambda m: m.start())
+    out = []
+    last = 0
+    for i, m in enumerate(matches):
+        out.append(s[last:m.start()])
+        out.append(_IMG_TIP if i == 0 else "")
+        last = m.end()
+    out.append(s[last:])
+    return "".join(out)
+
+
+def _beautify_cite_line(s: str, has_citations: bool) -> str:
+    """把正文末尾「引用：basic.loop, basic.variable_init」的原始 ID
+    转成中文知识点名；若下方已渲染引用卡片，则整行移除避免重复。"""
+    def _repl(m):
+        if has_citations:
+            return ""
+        kids = re.split(r"\s*[,，、]\s*", m.group(1).strip())
+        names = [knowledge_label(k) for k in kids if k]
+        names = [n for n in names if n]  # 白名单外的 ID 丢弃，避免原始编号露给用户
+        if not names:
+            return ""
+        return "📎 引用：" + "、".join(names)
+
+    s = _CITE_LINE.sub(_repl, s)
+    # 移除引用行被删掉后留下的连续空行
+    return re.sub(r"\n{3,}", "\n\n", s).strip()
+
+
+def humanize_answer(text: str, has_citations: bool = False) -> str:
+    """把 Dify 的 answer 变成「人该在聊天里看到的内容」。
+
+    1. 学习报告 / 学习目标等结构化 JSON → 只保留 reply + 页面引导，
+       JSON 块在正文任意位置都会被原位替换（不再要求位于开头）；
+    2. 图片（markdown / HTML / 图片链接）→ 合并成一句「请到报告页查看」；
+    3. 回答末尾「引用：id1, id2」的原始知识点 ID → 中文名（有引用卡片时移除）；
+    4. 其余文本原样返回（代码块保留）。
+    """
+    if not text:
+        return ""
+    s = str(text).strip()
+    s = _strip_structured_json(s)
+    s = _strip_images(s)
+    s = _beautify_cite_line(s, has_citations)
+    return s
+
+
 # ---------- 知识点问答 ----------
 
 def chat(question: str) -> dict:
@@ -316,7 +483,8 @@ def chat(question: str) -> dict:
         })
 
     return {
-        "answer": answer,
+        "answer": humanize_answer(answer, has_citations=bool(citations)),
+        "raw_answer": answer,
         "citations": citations,
         "followups": [],  # 追问建议当前由编排侧承载，契约未约定字段，置空
         "latency_ms": latency_ms,
