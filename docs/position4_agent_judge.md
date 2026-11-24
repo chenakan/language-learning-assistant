@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（29 项，需 PyYAML，无需 Docker；含目标、报告、异常零落库、编程用例计分、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（40 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -36,7 +36,7 @@ Dify 工作室 → 导入 DSL → 选择 `dify_dsl/c_language_tutor_agent.yml`�
 通义用户在 Dify 的模型供应商设置中安装通义插件并填入自己的 API Key；其他厂商在同一位置配置对应插件和 Key 即可。
 
 ### 3. 手动上传知识库数据（必做）
-1. 知识库 → 创建知识库 → 导入已有文本 → 上传团队最终合入的 `data/knowledge/chapter*.md` 文件。本 PR 仅新增 `chapter6.md`，其他章节由对应负责人提供，不再重复提交汇总卡。
+1. 知识库 → 创建知识库 → 导入已有文本 → 上传团队最终合入的 `data/knowledge/chapter*.md` 文件。四号位 `chapter6.md` 已在主分支完成 ID 标准化，本 PR 不重复覆盖知识卡；其他章节由对应负责人提供，不再重复提交汇总卡。
 2. 分段设置选**自定义**：
    - 分段标识符：`\n\n`（空行，保证一张卡片一个分段）
    - 分段最大长度：`1024` tokens
@@ -69,21 +69,52 @@ python core/grader_server.py
 
 **计分与异常边界**：Docker/镜像不可用返回结构化 `error_type=judge_unavailable`、`retryable=true`、`correct=null`、`evaluated=false`，HTTP 状态为 503；外层超时为 504，沙箱执行异常或非法响应为 502。Dify 只在收到已完成评估的布尔型 `correct` 时写入 `records/mistakes`；服务不可用、超时、非法响应、缺少标准答案均不增加记录。无合法用例的编程提交走 `compile_check`，无论编译通过与否都不计分、不改掌握度；提供合法 `cases` 的编程/填空题才走真实 `grade_code` 评价。选择题在判题服务不可达时仍走本地 L1。
 
+#### 二号位手写编程题题库契约
+
+手写编程题的 `type` 固定为 **`programming`**，不新增 `code_write` 别名；测试用例字段固定为 **`cases`**，每项使用 **`input` / `expected`**，不是 `test_cases` 或 `expected_output`。完整示例：
+
+```json
+{
+  "knowledge_id": "basics.format.io",
+  "type": "programming",
+  "stem": "输入两个整数 a、b，输出它们的和。",
+  "code": "",
+  "options": [],
+  "answer": "",
+  "explanation": "读入两个整数并求和",
+  "difficulty": 1,
+  "reviewer": "二号位",
+  "ref_code": "#include <stdio.h>\nint main(void){int a,b;scanf(\"%d%d\",&a,&b);printf(\"%d\",a+b);return 0;}",
+  "cases": [
+    {"input": "1 2\n", "expected": "3"},
+    {"input": "-5 8\n", "expected": "3"}
+  ]
+}
+```
+
+- `knowledge_id` 必须来自二号位标准化表的 43 个 ID；团队已决定不新增表外 ID，`basics.operator.arithmetic` 不能使用。编程题请选用表中语义匹配的标准 ID。
+- `code` 固定为空字符串，学生提交的代码由判题信息抽取节点取得；`options=[]`，`answer=""`。`ref_code` 是必填的完整参考实现，供复核与错题参考，不在学生题面展示；质检会把内部 `answer` 规范化为该参考实现。
+- 每题至少 1、至多 20 个用例，`input` 和 `expected` 必须都是字符串；无输入时显式写 `"input":""`。建议每题 3–8 个有区分度的用例，并自行用参考实现验证全部预期输出。
+- F14 外层超时未对齐的问题已经修复：当前外层预算随用例数变化，上限 130 秒，Dify HTTP 读取超时为 150 秒，因此不需要通过减少用例规避旧问题。
+
 ### 5. 发布并测试
 点"发布"，用以下问题冒烟测试九条分支（目标→练习→判题→报告、错题→确认请在**同一个会话**里依次发）：
 
 | 分支 | 测试输入 | 预期 |
 |---|---|---|
 | 知识问答 | `指针和数组名有什么区别？` | 解释+代码+引用编号 |
-| 错题录入 | `我写错了，记一下：scanf 读 n 我写 scanf("%d", n)，正确是 scanf("%d", &n)` | 确认卡片（知识点 basics.format_io），回复"确认"才入库 |
+| 错题录入 | `我写错了，记一下：scanf 读 n 我写 scanf("%d", n)，正确是 scanf("%d", &n)` | 确认卡片（知识点 basics.format.io），回复"确认"才入库 |
 | 错题简述 | `帮我记录一道错题：我 if 后面多写了分号` | 整理完整题干；我的答案为“未提供”；AI 参考答案附“（AI 参考，请核对）”；确认后才入库 |
 | 确认录入 | `确认` | 提示已保存第 N 条，计入掌握度 |
-| 错题查询 | `查错题本` / `我上次错了哪题` | 列出本会话真实错题（题目/答案/知识点/原因）+ 错得最多 Top3 |
+| 错题查询 | `查错题本` / `我上次错了哪题` | 列出本会话真实错题（完整题目与选项/答案/解析/知识点/原因）+ 错得最多 Top3 |
 | 学习目标 | `我要在一周内把指针基础学到80分` | 保存 pointer.basic / 80 分 / 7 天目标；`查看我的学习目标` 可复查，`清除全部学习目标` 可清空 |
 | 练习生成 | `出几道练习题` | 未完成的 target_score 目标优先进入出题；3 道题且**答案不公布** |
-| 作答判题 | `第1题选B` / `第3题输出123` | L1 精确匹配 / gcc 沙箱实测；答对加分、答错自动入错题本；服务异常不计成绩；无用例的纯编译检查不计分 |
-| 学习报告 | `生成我的学习报告` | 最终 `answer` 为可解析 JSON；实算目标差距、各知识点掌握度、近 7 天趋势、薄弱点（<60 分）和错题分布 |
+| 作答判题 | `第1题选B` / `第3题输出123` / 编程题提交完整 C 代码 | L1 精确匹配 / gcc 沙箱实测；编程题按 `cases` 运行 L4 判题；完成评估后显示题目/你的答案/正确答案/解析；答对加分、答错自动入错题本；服务异常不计成绩；无用例的纯编译检查不计分 |
+| 一次多题作答 | `第一题选B，第二题不会，第三题选B` | 明确提示逐题分开提交，本次全部不判、不写成绩或错题，避免静默只处理第一题 |
+| 学习报告 | `生成我的学习报告` | 最终 `answer` 为可解析 JSON；五号位只向用户渲染 `reply`，用 `report` 生成结构化页面 |
 | 护栏拒答 | `帮我写一首情诗` | 礼貌拒答并引导回 C 语言 |
+
+**判题与错题展示边界**：出题时 `explanation` 必填；判题准备保留完整题干、选择题全部选项及输出预测题代码（最多 4000 字符），并把解析传入结果节点。完成评估的回复统一包含“题目 / 你的答案 / 正确答案 / 解析”四项；答错自动入库时同时保存这些字段，错题本查询不再截断题目为 100 字符。当前判题设计为一次一题，抽取结果用 `answer_count` 标识消息涉及题数；大于 1 时全部拦截并提示分开提交，不支持静默只判第一题。若团队要求一次批量判多题，需要另行设计迭代判题与汇总落库，不能只改提示词。
 
 **错题简述补全边界**：学生只描述错误现象时，模型可整理完整题干，并根据知识点补充参考答案；学生答案未明确提供时统一填“未提供”，不得把 AI 推测写成学生答案。AI 补充的参考答案会附“（AI 参考，请核对）”，该标注随待确认数据进入错题本；学生已提供的答案和正确答案不添加此标注。无法可靠给出正确答案时仍会拦截并要求核对，所有错题都必须经学生回复“确认”后才入库。
 
@@ -100,14 +131,42 @@ python core/grader_server.py
 ⑧ 错题查询（Python 读会话变量）→ 错题本列表 + 错得最多 Top3；
 ⑨ 学习目标解析 LLM → Python 增删查与校验 → 保存 `learning_goals` → 回复。
 
-**知识点 ID 对齐**：DSL 白名单覆盖团队规划的 39 个 ID。本 PR 仅新增 `data/knowledge/chapter6.md` 的 8 个指针与内存 ID：pointer.basic / pointer.array_relation / pointer.dangling / memory.malloc_free / pointer.null / pointer.const / pointer.string / memory.realloc；其余 ID 由团队 `data/knowledge/` 的对应分章提供。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队合入后应核对各分章实际 ID；若其他章节使用不同命名，须先统一团队数据与 DSL，不能用重复汇总文件掩盖冲突。最终审查 F01 的函数章 `function_*` 与 `func.*` 映射仍须由 2/3/4 号位共同确认，确认前不机械替换白名单；确认后需同步卡片、全部分类提示和双向契约测试。
+**知识点 ID 对齐**：已按二号位标准化表逐字对齐 **43 个标准 ID**，全部使用点号风格；函数章为 `func.declaration / func.pass.by.value / func.return / func.local.scope / func.recursion / func.prototype.missing / func.array.parameter`，格式化输入输出为 `basics.format.io`。四号位 DSL 的 7 个白名单代码节点与分类提示均覆盖同一集合，回归测试直接校验集合相等且无旧 ID 残留。`data/knowledge/chapter6.md` 以主分支已标准化版本为准，本 PR 不重复覆盖知识卡；其中指针与内存 8 个 ID 为 pointer.basic / pointer.array.relation / pointer.dangling / memory.malloc.free / pointer.null / pointer.const / pointer.string / memory.realloc。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队已决定不新增表外 ID（例如 `basics.operator.arithmetic`）。
 
-**多轮记忆**：5 个会话变量 `records`（作答记录）/ `mistakes`（错题本）/ `pending_mistake`（待确认错题）/ `last_practice`（最近练习含答案）/ `learning_goals`（学习目标），由变量赋值节点持久化，练习、判题、目标与报告直接读真实记录。
+**多轮记忆与外部数据源**：持久数据 `records` / `mistakes` / `learning_goals` 的读取已切换为开始节点隐藏输入 `start.records_json` / `start.mistakes_json` / `start.learning_goals_json`，由前端 SQLite 每轮传入；Dify 会话变量中的同名项仅保留为兼容缓存，不再是查询、报告、判题掌握度或目标的数据源。`pending_mistake`（待确认错题）和 `last_practice`（最近练习含答案）仍是会话内临时状态，用于同一会话里的确认与作答匹配。
 **学习目标内部存储**：`learning_goals` 是 JSON 数组，每项为 `{"knowledge_id":"pointer.basic","target_score":80,"deadline_ts":时间戳,"created_ts":时间戳}`；同一知识点再次设置会更新原目标。该变量仅供工作流内部使用，五号位不直接读取。
+
+### 前端 SQLite 唯一数据源输入契约（读取侧）
+
+二号位提出前端 SQLite 与 Dify 会话变量两套数据互不相通、容器重建后 SQLite 清零的问题。四号位读取侧已改为：**持久数据由前端每轮通过 Dify Chatflow API 的 `inputs` 传入，Dify 不再依赖会话变量作为持久数据源**。
+
+- 正确变量选择器是开始节点自定义输入：`start.mistakes_json`、`start.records_json`、`start.learning_goals_json`。**不是 `sys.inputs.mistakes_json`**；当前 Chatflow 系统变量没有 `sys.inputs`。
+- 三个输入均为隐藏 paragraph 字段，默认 `"[]"`，接收 JSON 数组字符串。五号位调用 `chat-messages` 时每轮传入最新 SQLite 快照，例如：
+
+```json
+{
+  "query": "查错题本",
+  "conversation_id": "当前会话ID",
+  "response_mode": "streaming",
+  "user": "前端用户ID",
+  "inputs": {
+    "mistakes_json": "[{\"question\":\"...\",\"my_answer\":\"B\",\"correct_answer\":\"C\",\"explanation\":\"...\",\"knowledge_id\":\"pointer.basic\",\"ts\":1763856000}]",
+    "records_json": "[{\"knowledge_id\":\"pointer.basic\",\"correct\":false,\"ts\":1763856000}]",
+    "learning_goals_json": "[{\"knowledge_id\":\"pointer.basic\",\"target_score\":80,\"deadline_ts\":1764115200,\"created_ts\":1763856000}]"
+  }
+}
+```
+
+- 已切换读取源的节点：错题本查询、学习报告、薄弱点计算、判题结果落库、错题确认入库、学习目标增删查。`pending_mistake` / `last_practice` 仍保留为会话内临时状态。
+- **写入侧仍需五号位闭环**：判题、确认入库、目标节点会输出 `new_records` / `new_mistakes` / `new_goals`，五号位必须把这些结果持久化到 SQLite，并在下一轮作为 inputs 传回。当前 DSL 的变量赋值节点仍写会话变量作为兼容缓存，不能把它当作唯一数据源。
+- **一号位**：导入发布最新 DSL，验证 API `inputs` 每轮生效；若后续改为 Dify HTTP 节点直接读写前端状态服务，再配置网络/SSRF。
+- **五号位**：SQLite 必须挂载持久卷，移除或明确标记演示数据；容器重建后不得回到 5 条演示错题。隐藏输入不是密钥通道，不要传 API Key。
 
 ### 四号位 → 五号位学习报告响应契约（v1）
 
 学习报告分支成功执行时，最终 Answer 节点输出 `mastery_report.response_json`，因此 Dify 对话响应的完整 `answer` 是一个 JSON 文本。五号位在流式响应结束后对完整 `answer` 做一次 JSON 解析，取得 `reply` 和 `report`；`report` 已经是对象，不需要再次解析。其他意图的 `answer` 仍是普通文本。旧 `report_json` 仅保留为工作流内部兼容输出，不是五号位取数入口。
+
+**一号位预览说明**：Dify 原生聊天预览会原样显示这个 JSON，这是机器接口而不是最终学生界面。五号位应只把 `reply` 渲染为可读文本，并用 `report` 渲染图表，不能把整个 `answer` 直接展示给用户。不要在未与五号位升级契约的情况下把 Answer 改成纯 `reply`，否则前端将失去结构化取数入口；若团队决定改用 Dify 原生界面作为学生入口，需另行约定 v2 或双入口方案。
 
 ```json
 {

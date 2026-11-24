@@ -426,7 +426,31 @@ workflow:
         selected: false
         title: 用户输入
         type: start
-        variables: []
+        variables:
+        - default: '[]'
+          description: 前端 SQLite 错题本 JSON 数组字符串，每轮对话通过 inputs 传入
+          hide: true
+          label: 错题本JSON
+          options: []
+          required: false
+          type: paragraph
+          variable: mistakes_json
+        - default: '[]'
+          description: 前端 SQLite 作答记录 JSON 数组字符串，每轮对话通过 inputs 传入
+          hide: true
+          label: 作答记录JSON
+          options: []
+          required: false
+          type: paragraph
+          variable: records_json
+        - default: '[]'
+          description: 前端 SQLite 学习目标 JSON 数组字符串，每轮对话通过 inputs 传入
+          hide: true
+          label: 学习目标JSON
+          options: []
+          required: false
+          type: paragraph
+          variable: learning_goals_json
       id: start
       position:
         x: 80
@@ -546,7 +570,7 @@ workflow:
 
             2. 结构：先给结论 → 解释 → 可运行的 C 代码示例（```c 代码块）→ 易错点提醒。
 
-            3. 回答末尾另起一行标注引用的知识点编号，只能使用参考资料中出现的编号，格式：引用：pointer.basic, array.out_of_bounds。
+            3. 回答末尾另起一行标注引用的知识点编号，只能使用参考资料中出现的编号，格式：引用：pointer.basic, array.out.of.bounds。
 
             4. 若问题与 C 语言无关，礼貌拒绝并引导回 C 语言话题。
 
@@ -595,15 +619,15 @@ workflow:
 
             规则：
 
-            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
-            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
-            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
-            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
-            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
-            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
-            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init, basics.operator.precedence,
+            basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,
+            control.switch.break, control.for.boundary, control.while.do, control.break.continue,
+            control.nested.loop, array.basic, array.out.of.bounds, string.termination,
+            array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,
+            file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,
+            preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
 
             - 不得编造学生的答案；学生没有明确提供自己的答案时，my_answer 填 "未提供"，不得把 AI 推测内容写成学生答案。
 
@@ -613,10 +637,10 @@ workflow:
 
             - 无法归入白名单时 knowledge_id 置 ""。
 
-            - 归类提示：下标越界/最大下标/访问a[n]→array.out_of_bounds；scanf/printf格式符或漏&→basics.format_io；整数相除截断→basics.integer_division；=与==混淆、if 后误加分号→control.if_else；宏展开副作用→preprocessor.macro；结构体指针访问成员→struct.pointer_access；malloc/free配对→stdlib.dynamic_memory；野指针/释放后访问→pointer.dangling。
+            - 归类提示：下标越界/最大下标/访问a[n]→array.out.of.bounds；scanf/printf格式符或漏&→basics.format.io；整数相除截断→basics.integer.division；=与==混淆、if 后误加分号→control.if.else；宏展开副作用→preprocessor.macro；结构体指针访问成员→struct.pointer.access；malloc/free配对→stdlib.dynamic.memory；野指针/释放后访问→pointer.dangling。
 
             简述错误现象的输出示例：
-            {"question":"if 语句后误加分号会怎样？","my_answer":"未提供","correct_answer":"if 条件后的分号会形成空语句，后续语句可能不再受条件控制。","correct_answer_from_ai":true,"reason":"学生只描述了错误现象，题干与参考答案由 AI 整理。","knowledge_id":"control.if_else"}'
+            {"question":"if 语句后误加分号会怎样？","my_answer":"未提供","correct_answer":"if 条件后的分号会形成空语句，后续语句可能不再受条件控制。","correct_answer_from_ai":true,"reason":"学生只描述了错误现象，题干与参考答案由 AI 整理。","knowledge_id":"control.if.else"}'
         selected: false
         title: 错题抽取 Prompt
         type: llm
@@ -628,15 +652,15 @@ workflow:
         y: 280
       type: custom
     - data:
-        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, re\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\nCN = {\"question\": \"题目\", \"my_answer\": \"你的答案\", \"\
           correct_answer\": \"正确答案\"}\ndef main(raw: str) -> dict:\n    fail = \"\
           没能整理出错题信息。请描述具体错误现象或补充题目；你的答案可填“未提供”，正确答案可由我给出 AI 参考。\"\n    m = re.search(r\"\
@@ -718,15 +742,15 @@ workflow:
         y: 280
       type: custom
     - data:
-        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, time\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
           \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
           \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
@@ -735,7 +759,7 @@ workflow:
           \            w = 0.5 ** (max(0.0, (now - float(r.get(\"ts\", now))) / 86400.0)\
           \ / 7.0)\n            den += w\n            if r.get(\"correct\"): num +=\
           \ w\n        return None if den == 0 else round(num / den * 100, 1)\n  \
-          \  gs = json.loads(learning_goals or \"[]\")\n    active_goals = [g.get(\"knowledge_id\") for g in gs if g.get(\"knowledge_id\") in WL and (score(g[\"knowledge_id\"]) is None or score(g[\"knowledge_id\"]) < float(g.get(\"target_score\", 80)))]\n    def errcount(kid):\n        return sum(1 for r in rs if r.get(\"knowledge_id\") == kid and not r.get(\"correct\"))\n    if not any(isinstance(r, dict) and r.get(\"knowledge_id\") in WL for r in rs):\n        weak = active_goals[:3] if active_goals else [\"pointer.basic\", \"pointer.array_relation\", \"memory.malloc_free\"]\n        if active_goals:\n            return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"优先完成学习目标：\" + \"、\".join(weak)}\n        return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"暂无有效作答记录，默认从指针基础、数组关系与动态内存开始摸底\"}\n    ranked = []\n    for kid in WL:\n        s = score(kid)\n\
+          \  gs = json.loads(learning_goals or \"[]\")\n    active_goals = [g.get(\"knowledge_id\") for g in gs if g.get(\"knowledge_id\") in WL and (score(g[\"knowledge_id\"]) is None or score(g[\"knowledge_id\"]) < float(g.get(\"target_score\", 80)))]\n    def errcount(kid):\n        return sum(1 for r in rs if r.get(\"knowledge_id\") == kid and not r.get(\"correct\"))\n    if not any(isinstance(r, dict) and r.get(\"knowledge_id\") in WL for r in rs):\n        weak = active_goals[:3] if active_goals else [\"pointer.basic\", \"pointer.array.relation\", \"memory.malloc.free\"]\n        if active_goals:\n            return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"优先完成学习目标：\" + \"、\".join(weak)}\n        return {\"weak_ids\": \",\".join(weak), \"weak_text\": \"暂无有效作答记录，默认从指针基础、数组关系与动态内存开始摸底\"}\n    ranked = []\n    for kid in WL:\n        s = score(kid)\n\
           \        ranked.append((0 if kid in active_goals else 1, s is None, s if s is not None else 0.0, -errcount(kid),\
           \ kid))\n    ranked.sort()\n    weak = [x[4] for x in ranked[:3]]\n    parts\
           \ = [(\"目标·\" if k in active_goals else \"\") + k + (\"(未评估)\" if score(k) is None else \"(\" + str(score(k)) + \"\
@@ -754,16 +778,16 @@ workflow:
         type: code
         variables:
         - value_selector:
-          - conversation
-          - records
+          - start
+          - records_json
           variable: records
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
         - value_selector:
-          - conversation
-          - learning_goals
+          - start
+          - learning_goals_json
           variable: learning_goals
       id: weak_calc
       position:
@@ -790,24 +814,28 @@ workflow:
           text: '你是 C 语言助教的出题工具。根据学生消息中提到的薄弱知识点生成 3 道针对性练习题；未指明时默认针对指针与内存。只输出 JSON
             数组，不要额外文字：
 
-            [{"knowledge_id":"...","type":"choice 或 output_predict","stem":"题干","code":"output_predict 填完整可运行 C 代码，choice 填为空字符串","options":["A.
+            [{"knowledge_id":"...","type":"choice、output_predict 或 programming","stem":"题干","code":"output_predict 填完整可运行 C 代码，其他题型填空字符串","options":["A.
             ...","B. ...","C. ...","D. ..."],"answer":"...","explanation":"解析","difficulty":1}]
 
             规则：
 
-            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
-            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
-            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
-            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
-            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
-            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
-            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init, basics.operator.precedence,
+            basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,
+            control.switch.break, control.for.boundary, control.while.do, control.break.continue,
+            control.nested.loop, array.basic, array.out.of.bounds, string.termination,
+            array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,
+            file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,
+            preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
 
             - choice 题必须 4 个选项，answer 为 A/B/C/D 之一，code 为空字符串；output_predict 题给出完整可运行代码问输出，code 字段单独保存完整 C 代码，options 为空数组，answer 为预期输出文本。
 
-            - 输出前逐题自检答案正确性（在心里编译运行）。
+            - programming 题要求学生手写完整 C 程序，code/options/answer 分别为空字符串/空数组/空字符串；必须额外提供 ref_code（完整参考实现，仅用于复核和错题参考，不展示给学生）及 cases（1–20 个用例，格式为 [{"input":"1 2","expected":"3"}]，字段名固定为 input/expected）。
+
+            - 每题 explanation 必填，说明正确答案的原因和相关易错点，不得只复述答案。
+
+            - 输出前逐题自检答案正确性（在心里编译运行）；programming 题须逐一核对参考实现与测试用例。
 
             - difficulty 取 1-3，围绕高频易错点：数组越界、=与==、scanf忘&、整数除法截断、野指针、malloc忘free。
 
@@ -823,7 +851,7 @@ workflow:
         y: 480
       type: custom
     - data:
-        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\".split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s,\
+        code: "import json, re\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence, basics.integer.division, basics.type.conversion, basics.format.io, control.if.else, control.switch.break, control.for.boundary, control.while.do, control.break.continue, control.nested.loop, array.basic, array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter, pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free, struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\".split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s,\
           \ str) or BS + \"n\" not in s:\n        return s\n    out = []\n    q =\
           \ None\n    i = 0\n    while i < len(s):\n        c = s[i]\n        if q:\n\
           \            out.append(c)\n            if c == BS and i + 1 < len(s):\n\
@@ -841,7 +869,7 @@ workflow:
           bank\": \"[]\"}\n    try:\n        qs = json.loads(m.group(0))\n    except\
           \ Exception:\n        return {\"reply\": \"题目格式校验失败，已降级：请稍后重试。\", \"count\"\
           : \"0\", \"bank\": \"[]\"}\n    ok = []\n    for q in qs:\n        if not\
-          \ isinstance(q, dict): continue\n        qtype = q.get(\"type\")\n        if qtype not in (\"choice\", \"output_predict\"): continue\n        if q.get(\"knowledge_id\") not in WL: continue\n        if not isinstance(q.get(\"stem\"), str) or not q[\"stem\"].strip(): continue\n        if not isinstance(q.get(\"answer\"), str) or not q[\"answer\"].strip(): continue\n        if type(q.get(\"difficulty\")) is not int or not 1 <= q[\"difficulty\"] <= 3: continue\n        options = q.get(\"options\")\n        if not isinstance(options, list): continue\n        if qtype == \"choice\":\n            if len(options) != 4 or any(not isinstance(o, str) or not o.strip() for o in options): continue\n            if q[\"answer\"].strip().upper() not in (\"A\", \"B\", \"C\", \"D\"): continue\n            q[\"answer\"] = q[\"answer\"].strip().upper()\n            q[\"code\"] = \"\"\n        elif options: continue\n        if not q.get(\"stem\") or not q.get(\"\
+          \ isinstance(q, dict): continue\n        qtype = q.get(\"type\")\n        if qtype not in (\"choice\", \"output_predict\", \"programming\"): continue\n        if q.get(\"knowledge_id\") not in WL: continue\n        if not isinstance(q.get(\"stem\"), str) or not q[\"stem\"].strip(): continue\n        if not isinstance(q.get(\"explanation\"), str) or not q[\"explanation\"].strip(): continue\n        if not isinstance(q.get(\"answer\", \"\"), str) or (qtype in (\"choice\", \"output_predict\") and not q.get(\"answer\", \"\").strip()): continue\n        if type(q.get(\"difficulty\")) is not int or not 1 <= q[\"difficulty\"] <= 3: continue\n        options = q.get(\"options\")\n        if not isinstance(options, list): continue\n        if qtype == \"choice\":\n            if len(options) != 4 or any(not isinstance(o, str) or not o.strip() for o in options): continue\n            if q[\"answer\"].strip().upper() not in (\"A\", \"B\", \"C\", \"D\"): continue\n            q[\"answer\"] = q[\"answer\"].strip().upper()\n            q[\"code\"] = \"\"\n        elif options: continue\n        if qtype == \"programming\":\n            ref_code = q.get(\"ref_code\", \"\")\n            cases = q.get(\"cases\")\n            if not isinstance(ref_code, str) or not ref_code.strip(): continue\n            if not isinstance(cases, list) or not 1 <= len(cases) <= 20: continue\n            if any(not isinstance(tc, dict) or not isinstance(tc.get(\"input\"), str) or not isinstance(tc.get(\"expected\"), str) for tc in cases): continue\n            q[\"code\"] = \"\"\n            q[\"ref_code\"] = fix_nl(ref_code)\n            q[\"answer\"] = q[\"ref_code\"]\n        if not q.get(\"stem\") or not q.get(\"\
           answer\"): continue\n        if q.get(\"type\") == \"choice\" and len(q.get(\"\
           options\") or []) != 4: continue\n        if qtype == \"output_predict\":\n            codec = q.get(\"code\", \"\")\n            if not isinstance(codec, str): continue\n            if not codec.strip():\n                cm = re.search(r\"#include[\\s\\S]*\", q[\"stem\"])\n                codec = cm.group(0) if cm else \"\"\n            if not codec.strip(): continue\n            q[\"code\"] = fix_nl(codec)\n        q[\"stem\"] = fix_nl(q[\"stem\"\
           ])\n        q[\"answer\"] = fix_nl(str(q[\"answer\"]))\n        if q.get(\"\
@@ -854,7 +882,7 @@ workflow:
           \ + \". [\" + str(q.get(\"knowledge_id\", \"\")) + \" | 难度\" + str(q.get(\"\
           difficulty\", 1)) + \"] \" + q[\"stem\"])\n        if q.get(\"type\") == \"output_predict\":\n            lines.append(\"```c\\n\" + q[\"code\"].strip() + \"\\n```\")\n        for op in q.get(\"options\"\
           ) or []:\n            lines.append(\"   \" + op)\n    lines.append(\"\\\
-          n作答后直接回复（如“第1题选B”或给出程序输出），我会判题并更新掌握度。答案先不公布哦。\")\n    return {\"reply\"\
+          n作答后每次只提交一道题（如“第1题选B”、给出程序输出或提交完整 C 代码），我会判题并更新掌握度；一次提交多题时会提示你分开作答。答案先不公布哦。\")\n    return {\"reply\"\
           : \"\\n\".join(lines), \"count\": str(len(ok)), \"bank\": json.dumps(ok,\
           \ ensure_ascii=False)}"
         code_language: python3
@@ -912,15 +940,15 @@ workflow:
         y: 480
       type: custom
     - data:
-        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, time\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\ndef main(records: str, mistakes: str, learning_goals: str) -> dict:\n    try:\
           \ rs = json.loads(records or \"[]\")\n    except Exception: rs = []\n  \
           \  try: ms = json.loads(mistakes or \"[]\")\n    except Exception: ms =\
@@ -962,16 +990,16 @@ workflow:
         type: code
         variables:
         - value_selector:
-          - conversation
-          - records
+          - start
+          - records_json
           variable: records
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
         - value_selector:
-          - conversation
-          - learning_goals
+          - start
+          - learning_goals_json
           variable: learning_goals
       id: mastery_report
       position:
@@ -1009,9 +1037,11 @@ workflow:
           text: '你是 C 语言助教的判题信息抽取器。结合上下文最近一次练习列表和学生最新消息，只输出一个 JSON 对象：
 
             {"question_no": 题号数字(找不到填0), "knowledge_id": "知识点编号", "type": "choice
-            或 output_predict 或 programming", "student_answer": "学生作答内容", "code": "相关C代码"}
+            或 output_predict 或 programming", "student_answer": "学生作答内容", "code": "相关C代码", "answer_count": 本次涉及的题目数量}
 
             规则：
+
+            - 当前每次只判一道题。若一条消息同时作答或跳过多题，answer_count 填实际涉及的题数（包括“不会/跳过”），其余字段仍填写第一题；不要自行丢弃后续题目。
 
             - 回复选项字母→choice，student_answer=字母，code=""
 
@@ -1019,15 +1049,15 @@ workflow:
 
             - 提交自己写的代码→programming，code=学生代码，student_answer=""
 
-            - knowledge_id 只能从白名单选：basics.data_type, basics.variable_init, basics.operator_precedence,
-            basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,
-            control.switch_break, control.for_boundary, control.while_do, control.break_continue,
-            control.nested_loop, array.basic, array.out_of_bounds, string.termination,
-            array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,
-            file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,
-            preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init, basics.operator.precedence,
+            basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,
+            control.switch.break, control.for.boundary, control.while.do, control.break.continue,
+            control.nested.loop, array.basic, array.out.of.bounds, string.termination,
+            array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,
+            file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,
+            preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
 
             - 不要输出任何多余文字。'
         selected: false
@@ -1041,15 +1071,15 @@ workflow:
         y: 880
       type: custom
     - data:
-        code: "import json, re\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, re\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\nBS = chr(92)\ndef fix_nl(s):\n    if not isinstance(s, str)\
           \ or BS + \"n\" not in s:\n        return s\n    out = []\n    q = None\n\
           \    i = 0\n    while i < len(s):\n        c = s[i]\n        if q:\n   \
@@ -1064,12 +1094,12 @@ workflow:
           \         i += 2\n            continue\n        out.append(c)\n        i\
           \ += 1\n    return \"\".join(out)\ndef main(raw: str, last_practice: str)\
           \ -> dict:\n    empty = {\"body\": \"{}\", \"knowledge_id\": \"\", \"ptype\"\
-          : \"\", \"student_answer\": \"\", \"correct_answer\": \"\", \"question_summary\"\
+          : \"\", \"student_answer\": \"\", \"correct_answer\": \"\", \"explanation\": \"\", \"question_summary\"\
           : \"\", \"l1_correct\": \"\", \"l1_feedback\": \"\", \"matched\": \"false\"\
           }\n    m = re.search(r\"\\{[\\s\\S]*\\}\", raw or \"\")\n    if not m:\n\
           \        return dict(empty, l1_feedback=\"没听懂你的作答。请回复如“第1题选B”，或先让我出题。\"\
           )\n    try:\n        d = json.loads(m.group(0))\n    except Exception:\n\
-          \        return dict(empty, l1_feedback=\"作答解析失败，请回复如“第1题选B”。\")\n    try:\n\
+          \        return dict(empty, l1_feedback=\"作答解析失败，请回复如“第1题选B”。\")\n    try:\n        answer_count = int(d.get(\"answer_count\", 1))\n    except Exception:\n        answer_count = 1\n    if answer_count > 1:\n        return dict(empty, l1_feedback=\"检测到一次提交了多题。当前每次只判一道，本次未判题、未记录成绩；请按“第1题选B”的方式逐题分开提交。\")\n    try:\n\
           \        bank = json.loads(last_practice or \"[]\")\n    except Exception:\n\
           \        bank = []\n    no = 0\n    try:\n        no = int(d.get(\"question_no\"\
           ) or 0)\n    except Exception:\n        no = 0\n    q = bank[no - 1] if\
@@ -1080,9 +1110,8 @@ workflow:
           \    kid = q.get(\"knowledge_id\", \"\")\n    if kid not in WL: kid = \"\
           \"\n    qtype = q.get(\"type\", \"choice\")\n    if d.get(\"type\") == \"programming\": qtype = \"programming\"\n    sa = str(d.get(\"student_answer\"\
           , \"\")).strip()\n    codec = str(d.get(\"code\", \"\")).strip()\n    codec = str(q.get(\"code\") or codec).strip()\n    ans\
-          \ = str(q.get(\"answer\", \"\")).strip()\n    summary = str(q.get(\"stem\"\
-          , \"\"))[:120]\n    base = {\"knowledge_id\": kid, \"student_answer\": sa,\
-          \ \"correct_answer\": ans, \"question_summary\": summary, \"matched\": \"\
+          \ = str(q.get(\"answer\") or q.get(\"ref_code\") or \"\").strip()\n    stem = str(q.get(\"stem\", \"\")).strip()\n    parts = [stem]\n    if qtype == \"choice\":\n        parts.extend(str(o) for o in q.get(\"options\") or [])\n    elif qtype == \"output_predict\" and codec and codec not in stem:\n        parts.append(\"```c\\n\" + codec + \"\\n```\")\n    summary = \"\\n\".join(parts)[:4000]\n    explanation = str(q.get(\"explanation\") or \"\").strip()\n    base = {\"knowledge_id\": kid, \"student_answer\": codec if qtype == \"programming\" else sa,\
+          \ \"correct_answer\": ans, \"question_summary\": summary, \"explanation\": explanation, \"matched\": \"\
           true\"}\n    if qtype == \"choice\":\n        body = {\"type\": \"choice\"\
           , \"student_answer\": sa, \"answer\": ans}\n        ok = sa.upper() == ans.upper()\
           \ and sa != \"\"\n        fb = \"回答正确 ✅\" if ok else \"回答错误 ❌ 正确答案是 \" +\
@@ -1093,13 +1122,16 @@ workflow:
           \ if cm else fix_nl(codec)\n        body = {\"type\": \"output_predict\"\
           , \"code\": codec, \"expected\": sa}\n        return dict(base, body=json.dumps(body,\
           \ ensure_ascii=False), ptype=\"output_predict\", l1_correct=\"\", l1_feedback=\"\
-          \")\n    cases = q.get(\"cases\")\n    valid_cases = isinstance(cases, list) and 1 <= len(cases) <= 20 and all(isinstance(tc, dict) and isinstance(tc.get(\"input\", \"\"), str) and isinstance(tc.get(\"expected\", \"\"), str) for tc in cases)\n    if qtype in (\"programming\", \"fill_blank\") and valid_cases:\n        body = {\"type\": qtype, \"code\": fix_nl(codec or sa), \"cases\": cases}\n        return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=qtype, l1_correct=\"\", l1_feedback=\"\")\n    body = {\"type\": \"compile_check\", \"code\": fix_nl(codec or sa)}\n    return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=\"compile_check\", l1_correct=\"\", l1_feedback=\"\")"
+          \")\n    cases = q.get(\"cases\")\n    valid_cases = isinstance(cases, list) and 1 <= len(cases) <= 20 and all(isinstance(tc, dict) and isinstance(tc.get(\"input\"), str) and isinstance(tc.get(\"expected\"), str) for tc in cases)\n    if qtype in (\"programming\", \"fill_blank\") and valid_cases:\n        body = {\"type\": qtype, \"code\": fix_nl(codec or sa), \"cases\": cases}\n        return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=qtype, l1_correct=\"\", l1_feedback=\"\")\n    body = {\"type\": \"compile_check\", \"code\": fix_nl(codec or sa)}\n    return dict(base, body=json.dumps(body, ensure_ascii=False), ptype=\"compile_check\", l1_correct=\"\", l1_feedback=\"\")"
         code_language: python3
         outputs:
           body:
             children: null
             type: string
           correct_answer:
+            children: null
+            type: string
+          explanation:
             children: null
             type: string
           knowledge_id:
@@ -1178,18 +1210,18 @@ workflow:
         y: 880
       type: custom
     - data:
-        code: "import json, time\nWL = \"basics.data_type, basics.variable_init, basics.operator_precedence,\
-          \ basics.integer_division, basics.type_conversion, basics.format_io, control.if_else,\
-          \ control.switch_break, control.for_boundary, control.while_do, control.break_continue,\
-          \ control.nested_loop, array.basic, array.out_of_bounds, string.termination,\
-          \ array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode,\
-          \ file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard,\
-          \ preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
+        code: "import json, time\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter,\
+          \ pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,\
+          \ struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode,\
+          \ file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard,\
+          \ preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc\"\
           .split(\", \")\ndef main(http_body: str, status: int, knowledge_id: str,\
           \ ptype: str, matched: str, student_answer: str, correct_answer: str, question_summary:\
-          \ str, l1_correct: str, l1_feedback: str, records: str, mistakes: str) ->\
+          \ str, l1_correct: str, l1_feedback: str, records: str, mistakes: str, explanation: str = \"\") ->\
           \ dict:\n    try: rs = json.loads(records or \"[]\")\n    except Exception:\
           \ rs = []\n    try: ms = json.loads(mistakes or \"[]\")\n    except Exception:\
           \ ms = []\n    now = time.time()\n    def score(kid):\n        num = den\
@@ -1201,13 +1233,13 @@ workflow:
           \ or \"请先让我出题，再回复你的答案。\", \"new_records\": json.dumps(rs, ensure_ascii=False),\
           \ \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if ptype == \"choice\" and not correct_answer.strip():\n        return {\"reply\": \"判题配置错误：未提供标准答案，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    correct = None\n\
           \    feedback = \"\"\n    try:\n        resp = json.loads(http_body or \"\
-          {}\")\n    except Exception:\n        resp = {}\n    if status == 200 and isinstance(resp, dict) and resp:\n        feedback = str(resp.get(\"feedback\", \"\"))\n        if ptype == \"compile_check\" or resp.get(\"evaluated\") is False or resp.get(\"error_type\") in (\"judge_unavailable\", \"sandbox_unavailable\", \"judge_timeout\", \"sandbox_error\", \"invalid_judge_response\"):\n            correct = None\n        elif type(resp.get(\"correct\")) is bool:\n            correct = resp[\"correct\"]\n        else:\n            feedback = \"判题服务返回了无法识别的结果，本次不计成绩。\"\n        detail = resp.get(\"detail\", {})\n        if ptype == \"output_predict\" and isinstance(detail, dict) and detail.get(\"compile_ok\") is False:\n            correct = None\n            feedback = \"题目代码未通过编译，本次不计成绩。请重新出题后再作答。\"\n    elif ptype == \"choice\" and l1_correct in (\"true\", \"false\"):\n        correct = l1_correct == \"true\"\n        feedback = l1_feedback + \"（本地判题）\"\n    else:\n        feedback = \"判题服务暂时不可用，选择题可本地判，代码判题请稍后重试。\"\n    if correct is None:\n        if not feedback:\n            feedback = \"本次未完成判题，请稍后重试。\"\n        if \"不计成绩\" not in feedback:\n            feedback += \"\\n本次不计成绩，不会写入错题本。\"\n        return {\"reply\": feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if knowledge_id not in WL:\n        return {\"reply\": feedback + \"\\n知识点未识别，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    before = score(knowledge_id)\n\
+          {}\")\n    except Exception:\n        resp = {}\n    if status == 200 and isinstance(resp, dict) and resp:\n        feedback = str(resp.get(\"feedback\", \"\"))\n        if ptype == \"compile_check\" or resp.get(\"evaluated\") is False or resp.get(\"error_type\") in (\"judge_unavailable\", \"sandbox_unavailable\", \"judge_timeout\", \"sandbox_error\", \"invalid_judge_response\"):\n            correct = None\n        elif type(resp.get(\"correct\")) is bool:\n            correct = resp[\"correct\"]\n        else:\n            feedback = \"判题服务返回了无法识别的结果，本次不计成绩。\"\n        detail = resp.get(\"detail\", {})\n        if ptype == \"output_predict\" and isinstance(detail, dict) and detail.get(\"compile_ok\") is False:\n            correct = None\n            feedback = \"题目代码未通过编译，本次不计成绩。请重新出题后再作答。\"\n    elif ptype == \"choice\" and l1_correct in (\"true\", \"false\"):\n        correct = l1_correct == \"true\"\n        feedback = l1_feedback + \"（本地判题）\"\n    else:\n        feedback = \"判题服务暂时不可用，选择题可本地判，代码判题请稍后重试。\"\n    if correct is None:\n        if not feedback:\n            feedback = \"本次未完成判题，请稍后重试。\"\n        if \"不计成绩\" not in feedback:\n            feedback += \"\\n本次不计成绩，不会写入错题本。\"\n        return {\"reply\": feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if knowledge_id not in WL:\n        return {\"reply\": feedback + \"\\n知识点未识别，本次不计成绩。\", \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\": json.dumps(ms, ensure_ascii=False)}\n    if ptype == \"choice\":\n        feedback = (\"回答正确 ✅\" if correct else \"回答错误 ❌\") + (\"（本地判题）\" if status != 200 else \"\")\n    feedback += \"\\n题目：\" + (question_summary or \"未提供\")\n    feedback += \"\\n你的答案：\" + (student_answer or \"未提供\")\n    feedback += \"\\n正确答案：\" + (correct_answer or \"未提供\")\n    feedback += \"\\n解析：\" + (explanation or \"暂无解析\")\n    before = score(knowledge_id)\n\
           \    rs.append({\"knowledge_id\": knowledge_id, \"correct\": correct, \"\
           ts\": now})\n    after = score(knowledge_id)\n    b = \"未评估\" if before\
           \ is None else str(before)\n    a = \"未评估\" if after is None else str(after)\n\
           \    feedback += \"\\n\U0001F4CA \" + knowledge_id + \" 掌握度：\" + b + \"\
           \ → \" + a\n    if not correct:\n        ms.append({\"question\": question_summary,\
-          \ \"my_answer\": student_answer, \"correct_answer\": correct_answer, \"\
+          \ \"my_answer\": student_answer, \"correct_answer\": correct_answer, \"explanation\": explanation, \"\
           reason\": \"练习判题判定错误，自动回流错题本\", \"knowledge_id\": knowledge_id, \"ts\":\
           \ now})\n        feedback += \"\\n❌ 已自动记入错题本。\"\n    return {\"reply\":\
           \ feedback, \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_mistakes\"\
@@ -1268,12 +1300,16 @@ workflow:
           - l1_feedback
           variable: l1_feedback
         - value_selector:
-          - conversation
-          - records
+          - grade_prep
+          - explanation
+          variable: explanation
+        - value_selector:
+          - start
+          - records_json
           variable: records
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
       id: grade_result
       position:
@@ -1364,12 +1400,12 @@ workflow:
           - pending_mistake
           variable: pending
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
         - value_selector:
-          - conversation
-          - records
+          - start
+          - records_json
           variable: records
       id: confirm_commit
       position:
@@ -1439,9 +1475,9 @@ workflow:
           \ {\"reply\": \"错题本还是空的 \U0001F389 说“帮我记录一道错题”开始积累，或先让我出几道练习题。\"}\n    lines\
           \ = [\"\U0001F4D5 你的错题本（共 \" + str(len(ms)) + \" 条，最近 \" + str(min(10, len(ms)))\
           \ + \" 条）：\"]\n    for i, m in enumerate(ms[-10:][::-1], 1):\n        lines.append(str(i)\
-          \ + \". \" + str(m.get(\"question\", \"\"))[:100])\n        lines.append(\"\
+          \ + \". \" + str(m.get(\"question\", \"\")))\n        lines.append(\"\
           \   我的答案：\" + str(m.get(\"my_answer\", \"\")) + \" → 正确：\" + str(m.get(\"\
-          correct_answer\", \"\")))\n        lines.append(\"   知识点：\" + (m.get(\"\
+          correct_answer\", \"\")))\n        lines.append(\"   解析：\" + str(m.get(\"explanation\") or \"暂无解析\"))\n        lines.append(\"   知识点：\" + (m.get(\"\
           knowledge_id\") or \"未归类\") + (\"　原因：\" + str(m.get(\"reason\", \"\"))[:60]\
           \ if m.get(\"reason\") else \"\"))\n    dist = {}\n    for m in ms:\n  \
           \      k = m.get(\"knowledge_id\") or \"未归类\"\n        dist[k] = dist.get(k,\
@@ -1459,8 +1495,8 @@ workflow:
         type: code
         variables:
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
       id: mistake_list
       position:
@@ -1503,8 +1539,8 @@ workflow:
             - 设置或修改目标用 set；查看目标用 view；清除目标用 clear。
             - set 未指明分数时 target_score=80，未指明天数时 days=7；view/clear 的这两个字段填 0。
             - 清除全部目标时 knowledge_id=""；清除某个目标时填对应知识点编号。
-            - knowledge_id 只能从白名单选，无法确定时填 ""：basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc
-            - “指针基础”对应 pointer.basic，“结构体指针”对应 struct.pointer_access，“文件打开模式”对应 file.open_mode。不要编造白名单外的编号。
+            - knowledge_id 只能从白名单选，无法确定时填 ""：basics.data.type, basics.variable.init, basics.operator.precedence, basics.integer.division, basics.type.conversion, basics.format.io, control.if.else, control.switch.break, control.for.boundary, control.while.do, control.break.continue, control.nested.loop, array.basic, array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter, pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free, struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc
+            - “指针基础”对应 pointer.basic，“结构体指针”对应 struct.pointer.access，“文件打开模式”对应 file.open.mode。不要编造白名单外的编号。
         selected: false
         title: 学习目标解析
         type: llm
@@ -1518,7 +1554,7 @@ workflow:
     - data:
         code: |-
           import json, re, time
-          WL = "basics.data_type, basics.variable_init, basics.operator_precedence, basics.integer_division, basics.type_conversion, basics.format_io, control.if_else, control.switch_break, control.for_boundary, control.while_do, control.break_continue, control.nested_loop, array.basic, array.out_of_bounds, string.termination, array.parameter_decay, string.copy_compare, func.basic, func.params, func.recursion, pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free, struct.memory_alignment, struct.pointer_access, struct.array, file.open_mode, file.binary_io, file.close, preprocessor.macro, preprocessor.header_guard, preprocessor.conditional, stdlib.formatted_io, stdlib.dynamic_memory, pointer.null, pointer.const, pointer.string, memory.realloc".split(", ")
+          WL = "basics.data.type, basics.variable.init, basics.operator.precedence, basics.integer.division, basics.type.conversion, basics.format.io, control.if.else, control.switch.break, control.for.boundary, control.while.do, control.break.continue, control.nested.loop, array.basic, array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion, func.prototype.missing, func.array.parameter, pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free, struct.memory.alignment, struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close, preprocessor.macro, preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io, stdlib.dynamic.memory, pointer.null, pointer.const, pointer.string, memory.realloc".split(", ")
           def main(raw: str, learning_goals: str) -> dict:
               try:
                   goals = json.loads(learning_goals or "[]")
@@ -1583,8 +1619,8 @@ workflow:
           - text
           variable: raw
         - value_selector:
-          - conversation
-          - learning_goals
+          - start
+          - learning_goals_json
           variable: learning_goals
       id: goal_update
       position:

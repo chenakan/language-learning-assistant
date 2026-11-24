@@ -10,6 +10,34 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 with open(os.path.join(ROOT, "dify_dsl", "c_language_tutor_agent.yml"), encoding="utf-8") as f:
     APP = yaml.safe_load(f)
 
+STANDARD_IDS = {
+    "basics.data.type", "basics.variable.init", "basics.operator.precedence",
+    "basics.integer.division", "basics.type.conversion", "basics.format.io",
+    "control.if.else", "control.switch.break", "control.for.boundary",
+    "control.while.do", "control.break.continue", "control.nested.loop",
+    "array.basic", "array.out.of.bounds", "string.termination",
+    "array.parameter.decay", "string.copy.compare",
+    "func.declaration", "func.pass.by.value", "func.return", "func.local.scope",
+    "func.recursion", "func.prototype.missing", "func.array.parameter",
+    "struct.memory.alignment", "struct.pointer.access", "struct.array",
+    "file.open.mode", "file.binary.io", "file.close",
+    "pointer.basic", "pointer.array.relation", "pointer.dangling",
+    "memory.malloc.free", "pointer.null", "pointer.const", "pointer.string",
+    "memory.realloc", "preprocessor.macro", "preprocessor.header.guard",
+    "preprocessor.conditional", "stdlib.formatted.io", "stdlib.dynamic.memory",
+}
+LEGACY_IDS = (
+    "basics.data_type", "basics.variable_init", "basics.operator_precedence",
+    "basics.integer_division", "basics.type_conversion", "basics.format_io",
+    "control.if_else", "control.switch_break", "control.for_boundary",
+    "control.while_do", "control.break_continue", "control.nested_loop",
+    "array.out_of_bounds", "array.parameter_decay", "string.copy_compare",
+    "func.basic", "func.params", "pointer.array_relation", "memory.malloc_free",
+    "struct.memory_alignment", "struct.pointer_access", "file.open_mode",
+    "file.binary_io", "preprocessor.header_guard", "stdlib.formatted_io",
+    "stdlib.dynamic_memory",
+)
+
 
 def node_main(node_id):
     node = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == node_id)
@@ -22,7 +50,7 @@ class TestWorkflowCode(unittest.TestCase):
     def test_weak_points_have_deterministic_default(self):
         result = node_main("weak_calc")("[]", "[]", "[]")
         self.assertEqual(result["weak_ids"],
-                         "pointer.basic,pointer.array_relation,memory.malloc_free")
+                         "pointer.basic,pointer.array.relation,memory.malloc.free")
         self.assertIn("暂无", result["weak_text"])
 
     def test_generator_rejects_unknown_knowledge_id(self):
@@ -48,6 +76,145 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("```c\n#include <stdio.h>", result["reply"])
         self.assertNotIn("答案：3", result["reply"])
 
+    def test_generator_accepts_programming_and_prepares_l4(self):
+        ref_code = ('#include <stdio.h>\nint main(void){int a,b;scanf("%d%d",&a,&b);'
+                    'printf("%d",a+b);return 0;}')
+        cases = [{"input": "1 2\n", "expected": "3"},
+                 {"input": "-5 8\n", "expected": "3"}]
+        raw = json.dumps([{
+            "knowledge_id": "basics.format.io", "type": "programming",
+            "stem": "输入两个整数 a、b，输出它们的和。", "code": "",
+            "options": [], "answer": "", "explanation": "读入两个整数并求和",
+            "difficulty": 1, "reviewer": "二号位", "ref_code": ref_code,
+            "cases": cases,
+        }], ensure_ascii=False)
+        generated = node_main("gen_check")(raw)
+        self.assertEqual(generated["count"], "1")
+        self.assertNotIn("#include", generated["reply"])
+        self.assertNotIn("expected", generated["reply"])
+        question = json.loads(generated["bank"])[0]
+        self.assertEqual(question["type"], "programming")
+        self.assertEqual(question["cases"], cases)
+        self.assertEqual(question["answer"], ref_code)
+        submission = json.dumps({
+            "question_no": 1, "knowledge_id": "basics.format.io",
+            "type": "programming", "student_answer": "",
+            "code": "int main(void){return 0;}",
+        })
+        prepared = node_main("grade_prep")(submission, generated["bank"])
+        body = json.loads(prepared["body"])
+        self.assertEqual(prepared["ptype"], "programming")
+        self.assertEqual(body["type"], "programming")
+        self.assertEqual(body["code"], "int main(void){return 0;}")
+        self.assertEqual(body["cases"], cases)
+        self.assertEqual(prepared["correct_answer"], ref_code)
+        response = json.dumps({"correct": False, "evaluated": True,
+                               "feedback": "用例未通过", "detail": {"compile_ok": True}})
+        graded = node_main("grade_result")(
+            response, 200, prepared["knowledge_id"], prepared["ptype"], prepared["matched"],
+            prepared["student_answer"], prepared["correct_answer"], prepared["question_summary"],
+            prepared["l1_correct"], prepared["l1_feedback"], "[]", "[]")
+        mistake = json.loads(graded["new_mistakes"])[0]
+        self.assertEqual(mistake["my_answer"], "int main(void){return 0;}")
+        self.assertEqual(mistake["correct_answer"], ref_code)
+
+    def test_generator_rejects_invalid_programming_cases(self):
+        question = {
+            "knowledge_id": "basics.format.io", "type": "programming",
+            "stem": "编写程序", "code": "", "options": [], "answer": "",
+            "explanation": "程序应返回 0", "difficulty": 1,
+            "ref_code": "int main(void){return 0;}",
+            "cases": [{"input": "", "expected": ""}],
+        }
+        invalid_cases = [
+            [],
+            [{"input": "", "expected_output": ""}],
+            [{"input": "", "expected": ""}] * 21,
+        ]
+        for cases in invalid_cases:
+            with self.subTest(cases=len(cases)):
+                result = node_main("gen_check")(json.dumps([dict(question, cases=cases)]))
+                self.assertEqual(result["count"], "0")
+                self.assertEqual(result["bank"], "[]")
+
+    def test_generator_rejects_code_write_alias(self):
+        raw = json.dumps([{
+            "knowledge_id": "basics.format.io", "type": "code_write",
+            "stem": "编写程序", "code": "", "options": [], "answer": "",
+            "difficulty": 1, "ref_code": "int main(void){return 0;}",
+            "cases": [{"input": "", "expected": ""}],
+        }])
+        result = node_main("gen_check")(raw)
+        self.assertEqual(result["count"], "0")
+
+    def test_choice_feedback_and_mistake_include_question_and_explanation(self):
+        options = ["A. 指针总是占 8 字节", "B. 数组名永远可以自增",
+                   "C. 数组名在多数表达式中会转换为指向首元素的指针",
+                   "D. 指针和数组完全相同"]
+        explanation = "数组名在多数表达式中会退化为首元素指针，但它不是可修改的指针变量。"
+        bank = json.dumps([{
+            "knowledge_id": "pointer.array.relation", "type": "choice",
+            "stem": "以下关于指针的描述中，哪一项是正确的？",
+            "options": options, "answer": "C", "explanation": explanation,
+            "difficulty": 1, "code": "",
+        }], ensure_ascii=False)
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.array.relation",
+                          "type": "choice", "student_answer": "B", "code": "",
+                          "answer_count": 1})
+        prepared = node_main("grade_prep")(raw, bank)
+        self.assertIn(options[3], prepared["question_summary"])
+        self.assertEqual(prepared["explanation"], explanation)
+        server_response = json.dumps({"correct": False, "evaluated": True,
+                                      "feedback": "回答错误 ❌ 正确答案是 C。"}, ensure_ascii=False)
+        for status, http_body in ((200, server_response), (503, "{}")):
+            with self.subTest(status=status):
+                graded = node_main("grade_result")(
+                    http_body, status, prepared["knowledge_id"], prepared["ptype"],
+                    prepared["matched"], prepared["student_answer"], prepared["correct_answer"],
+                    prepared["question_summary"], prepared["l1_correct"], prepared["l1_feedback"],
+                    "[]", "[]", prepared["explanation"])
+                reply = graded["reply"]
+                for expected in ("题目：", "你的答案：B", "正确答案：C", "解析：" + explanation):
+                    self.assertIn(expected, reply)
+                self.assertNotIn("正确答案是 C。", reply)
+                if status == 503:
+                    self.assertIn("（本地判题）", reply)
+                mistake = json.loads(graded["new_mistakes"])[0]
+                self.assertEqual(mistake["explanation"], explanation)
+                self.assertIn(options[3], mistake["question"])
+                listed = node_main("mistake_list")(graded["new_mistakes"])["reply"]
+                self.assertIn(options[3], listed)
+                self.assertIn("解析：" + explanation, listed)
+
+    def test_multiple_answers_are_not_partially_graded(self):
+        bank = json.dumps([{
+            "knowledge_id": "pointer.basic", "type": "choice", "stem": f"第{i}题",
+            "options": ["A", "B", "C", "D"], "answer": "C", "difficulty": 1,
+        } for i in range(1, 4)], ensure_ascii=False)
+        raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
+                          "type": "choice", "student_answer": "B", "code": "",
+                          "answer_count": 3})
+        prepared = node_main("grade_prep")(raw, bank)
+        self.assertEqual(prepared["matched"], "false")
+        self.assertEqual(prepared["body"], "{}")
+        result = node_main("grade_result")(
+            "{}", 400, prepared["knowledge_id"], prepared["ptype"], prepared["matched"],
+            prepared["student_answer"], prepared["correct_answer"], prepared["question_summary"],
+            prepared["l1_correct"], prepared["l1_feedback"], "[]", "[]")
+        self.assertIn("逐题分开提交", result["reply"])
+        self.assertIn("未判题", result["reply"])
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertEqual(json.loads(result["new_mistakes"]), [])
+
+    def test_generator_requires_explanation(self):
+        raw = json.dumps([{
+            "knowledge_id": "pointer.basic", "type": "choice", "stem": "题",
+            "options": ["A", "B", "C", "D"], "answer": "A", "explanation": "",
+            "difficulty": 1, "code": "",
+        }])
+        result = node_main("gen_check")(raw)
+        self.assertEqual(result["count"], "0")
+
     def test_grade_prep_uses_saved_output_code(self):
         code = "#include <stdio.h>\nint main(void){printf(\"20\");return 0;}"
         raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
@@ -57,6 +224,7 @@ class TestWorkflowCode(unittest.TestCase):
                             "code": code, "difficulty": 1}], ensure_ascii=False)
         result = node_main("grade_prep")(raw, bank)
         self.assertEqual(json.loads(result["body"])["code"], code)
+        self.assertIn(code, result["question_summary"])
 
     def test_grade_prep_honors_programming_submission(self):
         raw = json.dumps({"question_no": 1, "knowledge_id": "pointer.basic",
@@ -177,7 +345,7 @@ class TestWorkflowCode(unittest.TestCase):
             "correct_answer": "if 条件后的分号会形成空语句。",
             "correct_answer_from_ai": True,
             "reason": "学生只描述错误现象",
-            "knowledge_id": "control.if_else",
+            "knowledge_id": "control.if.else",
         }, ensure_ascii=False)
         result = node_main("validate")(raw)
         self.assertEqual(result["valid"], "true")
@@ -191,7 +359,7 @@ class TestWorkflowCode(unittest.TestCase):
         saved = json.loads(committed["new_mistakes"])[0]
         self.assertTrue(saved["correct_answer"].endswith("（AI 参考，请核对）"))
         records = json.loads(committed["new_records"])
-        self.assertEqual(records[0]["knowledge_id"], "control.if_else")
+        self.assertEqual(records[0]["knowledge_id"], "control.if.else")
         self.assertFalse(records[0]["correct"])
         self.assertEqual(committed["new_pending"], "")
 
@@ -202,7 +370,7 @@ class TestWorkflowCode(unittest.TestCase):
             "correct_answer": "去掉条件后的多余分号",
             "correct_answer_from_ai": False,
             "reason": "分号形成空语句",
-            "knowledge_id": "control.if_else",
+            "knowledge_id": "control.if.else",
         }, ensure_ascii=False)
         result = node_main("validate")(raw)
         self.assertEqual(result["valid"], "true")
@@ -218,7 +386,7 @@ class TestWorkflowCode(unittest.TestCase):
             "correct_answer": "",
             "correct_answer_from_ai": True,
             "reason": "无法可靠给出参考答案",
-            "knowledge_id": "control.if_else",
+            "knowledge_id": "control.if.else",
         }, ensure_ascii=False)
         result = node_main("validate")(raw)
         self.assertEqual(result["valid"], "false")
@@ -228,10 +396,10 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertEqual(json.loads(result["mistake"])["my_answer"], "未提供")
 
     def test_learning_goal_is_prioritized_for_practice(self):
-        goals = json.dumps([{"knowledge_id": "file.open_mode", "target_score": 80,
+        goals = json.dumps([{"knowledge_id": "file.open.mode", "target_score": 80,
                              "deadline_ts": time.time() + 86400, "created_ts": time.time()}])
         result = node_main("weak_calc")("[]", "[]", goals)
-        self.assertEqual(result["weak_ids"], "file.open_mode")
+        self.assertEqual(result["weak_ids"], "file.open.mode")
         self.assertIn("优先完成学习目标", result["weak_text"])
 
     def test_set_learning_goal(self):
@@ -248,16 +416,16 @@ class TestWorkflowCode(unittest.TestCase):
         goals = json.dumps([
             {"knowledge_id": "pointer.basic", "target_score": 80,
              "deadline_ts": time.time() + 86400, "created_ts": time.time()},
-            {"knowledge_id": "file.open_mode", "target_score": 90,
+            {"knowledge_id": "file.open.mode", "target_score": 90,
              "deadline_ts": time.time() + 86400, "created_ts": time.time()},
         ])
         view = node_main("goal_update")(json.dumps({"action": "view"}), goals)
         self.assertIn("pointer.basic", view["reply"])
-        self.assertIn("file.open_mode", view["reply"])
+        self.assertIn("file.open.mode", view["reply"])
         cleared = node_main("goal_update")(json.dumps(
             {"action": "clear", "knowledge_id": "pointer.basic"}), goals)
         remaining = json.loads(cleared["new_goals"])
-        self.assertEqual([g["knowledge_id"] for g in remaining], ["file.open_mode"])
+        self.assertEqual([g["knowledge_id"] for g in remaining], ["file.open.mode"])
         cleared_all = node_main("goal_update")(json.dumps(
             {"action": "clear", "knowledge_id": ""}), goals)
         self.assertEqual(json.loads(cleared_all["new_goals"]), [])
@@ -368,12 +536,12 @@ class TestWorkflowCode(unittest.TestCase):
         now = time.time()
         records = json.dumps([
             {"knowledge_id": "pointer.basic", "correct": False, "ts": now},
-            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
-            {"knowledge_id": "memory.malloc_free", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc.free", "correct": False, "ts": now},
+            {"knowledge_id": "memory.malloc.free", "correct": False, "ts": now},
         ])
         result = node_main("weak_calc")(records, "[]", "[]")
         self.assertEqual(result["weak_ids"].split(",")[:2],
-                         ["memory.malloc_free", "pointer.basic"])
+                         ["memory.malloc.free", "pointer.basic"])
 
     def test_empty_learning_report_is_structured(self):
         result = node_main("mastery_report")("[]", "[]", "[]")
@@ -406,6 +574,64 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("response_json", report_node["data"]["outputs"])
         answer_node = next(n for n in graph["nodes"] if n["id"] == "ans_progress")
         self.assertEqual(answer_node["data"]["answer"], "{{#mastery_report.response_json#}}")
+
+
+    def test_code_whitelists_match_standard_ids(self):
+        checked = 0
+        for node in APP["workflow"]["graph"]["nodes"]:
+            if node["data"].get("type") == "code" and "WL = " in node["data"]["code"]:
+                namespace = {}
+                exec(node["data"]["code"], namespace)
+                self.assertEqual(len(namespace["WL"]), 43, node["id"])
+                self.assertEqual(set(namespace["WL"]), STANDARD_IDS, node["id"])
+                checked += 1
+        self.assertEqual(checked, 7)
+
+    def test_prompt_whitelists_match_standard_ids(self):
+        checked = 0
+        for node in APP["workflow"]["graph"]["nodes"]:
+            if node["data"].get("type") != "llm":
+                continue
+            text = "\n".join(p.get("text", "") for p in node["data"].get("prompt_template", []))
+            if "白名单" not in text:
+                continue
+            for knowledge_id in STANDARD_IDS:
+                self.assertIn(knowledge_id, text, node["id"])
+            checked += 1
+        self.assertEqual(checked, 4)
+
+    def test_dsl_has_no_legacy_knowledge_ids(self):
+        with open(os.path.join(ROOT, "dify_dsl", "c_language_tutor_agent.yml"), encoding="utf-8") as f:
+            text = f.read()
+        for legacy_id in LEGACY_IDS:
+            self.assertNotIn(legacy_id, text)
+        self.assertNotIn("function.", text)
+
+
+    def test_start_inputs_are_hidden_json_strings(self):
+        start = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == "start")
+        variables = {v["variable"]: v for v in start["data"]["variables"]}
+        for name in ("mistakes_json", "records_json", "learning_goals_json"):
+            self.assertIn(name, variables)
+            self.assertEqual(variables[name]["type"], "paragraph")
+            self.assertTrue(variables[name]["hide"])
+            self.assertFalse(variables[name]["required"])
+            self.assertEqual(variables[name]["default"], "[]")
+
+    def test_persistent_state_reads_from_start_inputs(self):
+        expected = {
+            "records": ["start", "records_json"],
+            "mistakes": ["start", "mistakes_json"],
+            "learning_goals": ["start", "learning_goals_json"],
+        }
+        for node in APP["workflow"]["graph"]["nodes"]:
+            if node["data"].get("type") != "code":
+                continue
+            for variable in node["data"].get("variables", []):
+                name = variable["variable"]
+                if name in expected:
+                    self.assertEqual(variable["value_selector"], expected[name],
+                                     f'{node["id"]}.{name}')
 
 
 if __name__ == "__main__":
