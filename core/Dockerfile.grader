@@ -1,0 +1,19 @@
+# 判题服务镜像
+# 职责：对外提供 HTTP /grade，收到请求后通过挂载的 docker.sock
+#       在宿主机上创建一次性沙箱容器来编译运行学生代码
+FROM alpine:3.20
+
+# 国内镜像源（直接访问 dl-cdn.alpinelinux.org 经常超时）
+RUN sed -i 's#https://dl-cdn.alpinelinux.org#https://mirrors.aliyun.com#g' /etc/apk/repositories \
+    && apk add --no-cache docker-cli python3
+
+WORKDIR /app
+COPY grader.py grader_server.py /app/
+
+ENV JUDGE_HOST=0.0.0.0
+EXPOSE 8001
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python3 -c "import urllib.request;urllib.request.urlopen('http://localhost:8001/health')" || exit 1
+
+CMD ["python3", "/app/grader_server.py"]
