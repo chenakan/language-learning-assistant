@@ -608,5 +608,31 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertNotIn("function.", text)
 
 
+    def test_start_inputs_are_hidden_json_strings(self):
+        start = next(n for n in APP["workflow"]["graph"]["nodes"] if n["id"] == "start")
+        variables = {v["variable"]: v for v in start["data"]["variables"]}
+        for name in ("mistakes_json", "records_json", "learning_goals_json"):
+            self.assertIn(name, variables)
+            self.assertEqual(variables[name]["type"], "paragraph")
+            self.assertTrue(variables[name]["hide"])
+            self.assertFalse(variables[name]["required"])
+            self.assertEqual(variables[name]["default"], "[]")
+
+    def test_persistent_state_reads_from_start_inputs(self):
+        expected = {
+            "records": ["start", "records_json"],
+            "mistakes": ["start", "mistakes_json"],
+            "learning_goals": ["start", "learning_goals_json"],
+        }
+        for node in APP["workflow"]["graph"]["nodes"]:
+            if node["data"].get("type") != "code":
+                continue
+            for variable in node["data"].get("variables", []):
+                name = variable["variable"]
+                if name in expected:
+                    self.assertEqual(variable["value_selector"], expected[name],
+                                     f'{node["id"]}.{name}')
+
+
 if __name__ == "__main__":
     unittest.main()

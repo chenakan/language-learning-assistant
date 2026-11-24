@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（38 项，需 PyYAML，无需 Docker；含43个标准ID契约、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（40 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -133,8 +133,34 @@ python core/grader_server.py
 
 **知识点 ID 对齐**：已按二号位标准化表逐字对齐 **43 个标准 ID**，全部使用点号风格；函数章为 `func.declaration / func.pass.by.value / func.return / func.local.scope / func.recursion / func.prototype.missing / func.array.parameter`，格式化输入输出为 `basics.format.io`。四号位 DSL 的 7 个白名单代码节点与分类提示均覆盖同一集合，回归测试直接校验集合相等且无旧 ID 残留。`data/knowledge/chapter6.md` 以主分支已标准化版本为准，本 PR 不重复覆盖知识卡；其中指针与内存 8 个 ID 为 pointer.basic / pointer.array.relation / pointer.dangling / memory.malloc.free / pointer.null / pointer.const / pointer.string / memory.realloc。错题抽取、出题、判题、目标与掌握度共用同一白名单，无法可靠归类时保留“未归类”。团队已决定不新增表外 ID（例如 `basics.operator.arithmetic`）。
 
-**多轮记忆**：5 个会话变量 `records`（作答记录）/ `mistakes`（错题本）/ `pending_mistake`（待确认错题）/ `last_practice`（最近练习含答案）/ `learning_goals`（学习目标），由变量赋值节点持久化，练习、判题、目标与报告直接读真实记录。
+**多轮记忆与外部数据源**：持久数据 `records` / `mistakes` / `learning_goals` 的读取已切换为开始节点隐藏输入 `start.records_json` / `start.mistakes_json` / `start.learning_goals_json`，由前端 SQLite 每轮传入；Dify 会话变量中的同名项仅保留为兼容缓存，不再是查询、报告、判题掌握度或目标的数据源。`pending_mistake`（待确认错题）和 `last_practice`（最近练习含答案）仍是会话内临时状态，用于同一会话里的确认与作答匹配。
 **学习目标内部存储**：`learning_goals` 是 JSON 数组，每项为 `{"knowledge_id":"pointer.basic","target_score":80,"deadline_ts":时间戳,"created_ts":时间戳}`；同一知识点再次设置会更新原目标。该变量仅供工作流内部使用，五号位不直接读取。
+
+### 前端 SQLite 唯一数据源输入契约（读取侧）
+
+二号位提出前端 SQLite 与 Dify 会话变量两套数据互不相通、容器重建后 SQLite 清零的问题。四号位读取侧已改为：**持久数据由前端每轮通过 Dify Chatflow API 的 `inputs` 传入，Dify 不再依赖会话变量作为持久数据源**。
+
+- 正确变量选择器是开始节点自定义输入：`start.mistakes_json`、`start.records_json`、`start.learning_goals_json`。**不是 `sys.inputs.mistakes_json`**；当前 Chatflow 系统变量没有 `sys.inputs`。
+- 三个输入均为隐藏 paragraph 字段，默认 `"[]"`，接收 JSON 数组字符串。五号位调用 `chat-messages` 时每轮传入最新 SQLite 快照，例如：
+
+```json
+{
+  "query": "查错题本",
+  "conversation_id": "当前会话ID",
+  "response_mode": "streaming",
+  "user": "前端用户ID",
+  "inputs": {
+    "mistakes_json": "[{\"question\":\"...\",\"my_answer\":\"B\",\"correct_answer\":\"C\",\"explanation\":\"...\",\"knowledge_id\":\"pointer.basic\",\"ts\":1763856000}]",
+    "records_json": "[{\"knowledge_id\":\"pointer.basic\",\"correct\":false,\"ts\":1763856000}]",
+    "learning_goals_json": "[{\"knowledge_id\":\"pointer.basic\",\"target_score\":80,\"deadline_ts\":1764115200,\"created_ts\":1763856000}]"
+  }
+}
+```
+
+- 已切换读取源的节点：错题本查询、学习报告、薄弱点计算、判题结果落库、错题确认入库、学习目标增删查。`pending_mistake` / `last_practice` 仍保留为会话内临时状态。
+- **写入侧仍需五号位闭环**：判题、确认入库、目标节点会输出 `new_records` / `new_mistakes` / `new_goals`，五号位必须把这些结果持久化到 SQLite，并在下一轮作为 inputs 传回。当前 DSL 的变量赋值节点仍写会话变量作为兼容缓存，不能把它当作唯一数据源。
+- **一号位**：导入发布最新 DSL，验证 API `inputs` 每轮生效；若后续改为 Dify HTTP 节点直接读写前端状态服务，再配置网络/SSRF。
+- **五号位**：SQLite 必须挂载持久卷，移除或明确标记演示数据；容器重建后不得回到 5 条演示错题。隐藏输入不是密钥通道，不要传 API Key。
 
 ### 四号位 → 五号位学习报告响应契约（v1）
 

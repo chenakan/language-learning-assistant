@@ -426,7 +426,31 @@ workflow:
         selected: false
         title: 用户输入
         type: start
-        variables: []
+        variables:
+        - default: '[]'
+          description: 前端 SQLite 错题本 JSON 数组字符串，每轮对话通过 inputs 传入
+          hide: true
+          label: 错题本JSON
+          options: []
+          required: false
+          type: paragraph
+          variable: mistakes_json
+        - default: '[]'
+          description: 前端 SQLite 作答记录 JSON 数组字符串，每轮对话通过 inputs 传入
+          hide: true
+          label: 作答记录JSON
+          options: []
+          required: false
+          type: paragraph
+          variable: records_json
+        - default: '[]'
+          description: 前端 SQLite 学习目标 JSON 数组字符串，每轮对话通过 inputs 传入
+          hide: true
+          label: 学习目标JSON
+          options: []
+          required: false
+          type: paragraph
+          variable: learning_goals_json
       id: start
       position:
         x: 80
@@ -754,16 +778,16 @@ workflow:
         type: code
         variables:
         - value_selector:
-          - conversation
-          - records
+          - start
+          - records_json
           variable: records
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
         - value_selector:
-          - conversation
-          - learning_goals
+          - start
+          - learning_goals_json
           variable: learning_goals
       id: weak_calc
       position:
@@ -966,16 +990,16 @@ workflow:
         type: code
         variables:
         - value_selector:
-          - conversation
-          - records
+          - start
+          - records_json
           variable: records
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
         - value_selector:
-          - conversation
-          - learning_goals
+          - start
+          - learning_goals_json
           variable: learning_goals
       id: mastery_report
       position:
@@ -1280,12 +1304,12 @@ workflow:
           - explanation
           variable: explanation
         - value_selector:
-          - conversation
-          - records
+          - start
+          - records_json
           variable: records
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
       id: grade_result
       position:
@@ -1376,12 +1400,12 @@ workflow:
           - pending_mistake
           variable: pending
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
         - value_selector:
-          - conversation
-          - records
+          - start
+          - records_json
           variable: records
       id: confirm_commit
       position:
@@ -1471,8 +1495,8 @@ workflow:
         type: code
         variables:
         - value_selector:
-          - conversation
-          - mistakes
+          - start
+          - mistakes_json
           variable: mistakes
       id: mistake_list
       position:
@@ -1595,8 +1619,8 @@ workflow:
           - text
           variable: raw
         - value_selector:
-          - conversation
-          - learning_goals
+          - start
+          - learning_goals_json
           variable: learning_goals
       id: goal_update
       position:
