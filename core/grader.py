@@ -93,7 +93,7 @@ def _run_sandbox(code: str, cases: list, core_dir: str, compare: str = "strict",
         "--read-only", "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges", "--user", "65534:65534",
         "--tmpfs", "/tmp:rw,exec,nosuid,size=64m,mode=1777",
-        "-v", f"{core_dir.replace(chr(92), '/')}:/opt/judge:ro",
+        # runner.py 已烘焙进 c-judge 镜像，不再挂载宿主机目录
         IMAGE, "python3", "/opt/judge/runner.py",
     ]
     try:
