@@ -11,7 +11,7 @@
 ---
 
 ## 知识点名称：头文件包含与包含保护
-- **知识点 ID**：preprocessor.header_guard
+- **知识点 ID**：preprocessor.header.guard
 - **所属章节**：预处理与标准库
 - **知识点解释**：#include 在预处理时引入头文件内容。头文件通常用 #ifndef、#define 和 #endif 设置包含保护，避免重复处理。
 - **常见错误**：
@@ -31,7 +31,7 @@
 ---
 
 ## 知识点名称：标准输入输出与格式匹配
-- **知识点 ID**：stdlib.formatted_io
+- **知识点 ID**：stdlib.formatted.io
 - **所属章节**：预处理与标准库
 - **知识点解释**：<stdio.h> 提供 printf 和 scanf 等函数。格式符必须匹配参数类型，读取数据后应检查返回值，确认成功赋值的项目数。
 - **常见错误**：
@@ -41,7 +41,7 @@
 ---
 
 ## 知识点名称：动态内存分配与释放
-- **知识点 ID**：stdlib.dynamic_memory
+- **知识点 ID**：stdlib.dynamic.memory
 - **所属章节**：预处理与标准库
 - **知识点解释**：<stdlib.h> 提供 malloc 和 free。申请空间时按字节计算大小并检查是否成功，使用完毕后释放，释放后不能再访问。
 - **常见错误**：

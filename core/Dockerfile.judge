@@ -1,0 +1,7 @@
+FROM alpine:3.20
+RUN sed -i 's#https://dl-cdn.alpinelinux.org#https://mirrors.aliyun.com#g' /etc/apk/repositories \
+    && apk add --no-cache gcc musl-dev python3
+
+# 把 runner.py 打进镜像，沙箱运行时不再依赖宿主机目录挂载
+# 构建上下文是 core 目录：docker build -f core/Dockerfile.judge -t c-judge:local core
+COPY runner.py /opt/judge/runner.py

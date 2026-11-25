@@ -1,7 +1,7 @@
 # C语言核心知识点卡片
 
 ## 知识点名称：if 与 else 配对
-- **知识点 ID**：control.if_else
+- **知识点 ID**：control.if.else
 - **所属章节**：流程控制
 - **知识点解释**：条件为真时执行 if 分支；else 总是与最近的未配对 if 结合，多分支应使用 else if 链。
 - **常见错误**：
@@ -11,7 +11,7 @@
 ---
 
 ## 知识点名称：switch 与 break
-- **知识点 ID**：control.switch_break
+- **知识点 ID**：control.switch.break
 - **所属章节**：流程控制
 - **知识点解释**：switch 按 case 常量匹配后向下顺序执行，遇到 break 才跳出；default 处理所有未匹配的情况。
 - **常见错误**：
@@ -21,7 +21,7 @@
 ---
 
 ## 知识点名称：for 循环与边界
-- **知识点 ID**：control.for_boundary
+- **知识点 ID**：control.for.boundary
 - **所属章节**：流程控制
 - **知识点解释**：for (初始化; 条件; 更新) 先判断条件再执行循环体，遍历 n 个元素时下标应从 0 到 n-1。
 - **常见错误**：
@@ -31,7 +31,7 @@
 ---
 
 ## 知识点名称：while 与 do-while
-- **知识点 ID**：control.while_do
+- **知识点 ID**：control.while.do
 - **所属章节**：流程控制
 - **知识点解释**：while 先判断后执行，可能一次都不执行；do-while 先执行后判断，循环体至少执行一次。
 - **常见错误**：
@@ -41,7 +41,7 @@
 ---
 
 ## 知识点名称：break 与 continue
-- **知识点 ID**：control.break_continue
+- **知识点 ID**：control.break.continue
 - **所属章节**：流程控制
 - **知识点解释**：break 立即结束整个循环，continue 只跳过本次迭代剩余语句，然后进入下一次条件判断。
 - **常见错误**：
@@ -51,7 +51,7 @@
 ---
 
 ## 知识点名称：循环嵌套
-- **知识点 ID**：control.nested_loop
+- **知识点 ID**：control.nested.loop
 - **所属章节**：流程控制
 - **知识点解释**：外层循环每执行一次，内层循环完整跑完一轮，总执行次数是两层次数的乘积。
 - **常见错误**：

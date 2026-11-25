@@ -351,11 +351,18 @@ workflow:
 
             规则：
 
-            - knowledge_id 只能从白名单选：basic.data_types, basic.variables, basic.operators,
-            basic.io, basic.cast, flow.if_switch, flow.loops, flow.nested, array.basic,
-            array.out_of_bounds, string.basic, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.basic, file.basic, preproc.macro, preproc.include, stdlib.common
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init,
+            basics.operator.precedence, basics.integer.division, basics.type.conversion,
+            basics.format.io, control.if.else, control.switch.break, control.for.boundary,
+            control.while.do, control.break.continue, control.nested.loop, array.basic,
+            array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare,
+            func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion,
+            func.prototype.missing, func.array.parameter, struct.memory.alignment,
+            struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            pointer.null, pointer.const, pointer.string, memory.realloc, preprocessor.macro,
+            preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io,
+            stdlib.dynamic.memory
 
             - 信息缺失时对应字段置空字符串 ""，并在 reason 中说明缺什么、应追问什么。
 
@@ -373,11 +380,17 @@ workflow:
         y: 280
       type: custom
     - data:
-        code: "import json, re\nWL = \"basic.data_types, basic.variables, basic.operators,\
-          \ basic.io, basic.cast, flow.if_switch, flow.loops, flow.nested, array.basic,\
-          \ array.out_of_bounds, string.basic, func.basic, func.params, func.recursion,\
-          \ pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,\
-          \ struct.basic, file.basic, preproc.macro, preproc.include, stdlib.common\"\
+        code: "import json, re\nWL = \"basics.data.type, basics.variable.init, basics.operator.precedence,\
+          \ basics.integer.division, basics.type.conversion, basics.format.io, control.if.else,\
+          \ control.switch.break, control.for.boundary, control.while.do, control.break.continue,\
+          \ control.nested.loop, array.basic, array.out.of.bounds, string.termination,\
+          \ array.parameter.decay, string.copy.compare, func.declaration, func.pass.by.value,\
+          \ func.return, func.local.scope, func.recursion, func.prototype.missing,\
+          \ func.array.parameter, struct.memory.alignment, struct.pointer.access, struct.array,\
+          \ file.open.mode, file.binary.io, file.close, pointer.basic, pointer.array.relation,\
+          \ pointer.dangling, memory.malloc.free, pointer.null, pointer.const, pointer.string,\
+          \ memory.realloc, preprocessor.macro, preprocessor.header.guard, preprocessor.conditional,\
+          \ stdlib.formatted.io, stdlib.dynamic.memory\"\
           .split(\", \")\ndef main(raw: str) -> dict:\n    m = re.search(r\"\\{[\\\
           s\\S]*\\}\", raw or \"\")\n    if not m:\n        return {\"reply\": \"\
           抽取失败：请补充题干、你的答案和正确答案，我再帮你登记。\", \"valid\": \"false\", \"mistake\": \"\"\
@@ -456,11 +469,18 @@ workflow:
 
             规则：
 
-            - knowledge_id 只能从白名单选：basic.data_types, basic.variables, basic.operators,
-            basic.io, basic.cast, flow.if_switch, flow.loops, flow.nested, array.basic,
-            array.out_of_bounds, string.basic, func.basic, func.params, func.recursion,
-            pointer.basic, pointer.array_relation, pointer.dangling, memory.malloc_free,
-            struct.basic, file.basic, preproc.macro, preproc.include, stdlib.common
+            - knowledge_id 只能从白名单选：basics.data.type, basics.variable.init,
+            basics.operator.precedence, basics.integer.division, basics.type.conversion,
+            basics.format.io, control.if.else, control.switch.break, control.for.boundary,
+            control.while.do, control.break.continue, control.nested.loop, array.basic,
+            array.out.of.bounds, string.termination, array.parameter.decay, string.copy.compare,
+            func.declaration, func.pass.by.value, func.return, func.local.scope, func.recursion,
+            func.prototype.missing, func.array.parameter, struct.memory.alignment,
+            struct.pointer.access, struct.array, file.open.mode, file.binary.io, file.close,
+            pointer.basic, pointer.array.relation, pointer.dangling, memory.malloc.free,
+            pointer.null, pointer.const, pointer.string, memory.realloc, preprocessor.macro,
+            preprocessor.header.guard, preprocessor.conditional, stdlib.formatted.io,
+            stdlib.dynamic.memory
 
             - choice 题必须 4 个选项，answer 为选项字母；output_predict 题给出完整可运行代码问输出，options 为空数组，answer
             为预期输出文本。
