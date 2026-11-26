@@ -10,10 +10,12 @@ ENV PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# 依赖统一由 requirements-frontend.txt 管理，避免清单与构建脱节
+WORKDIR /app/frontend
+
+# 依赖统一由 requirements-frontend.txt 管理；先只复制清单，装完依赖再复制源码
+COPY requirements-frontend.txt ./
 RUN /usr/local/bin/python3 -m pip install -r requirements-frontend.txt
 
-WORKDIR /app/frontend
 COPY . .
 # dify 用户的 home 目录可能不存在，Streamlit 写配置时会报 Permission denied
 RUN mkdir -p /home/dify && chown -R dify:dify /home/dify /app/frontend
