@@ -271,8 +271,10 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertIn("不计成绩", result["reply"])
 
     def test_compile_failure_any_type_does_not_change_records(self):
+        gcc_error = "main.c:3:12: error: expected ';' before '}' token"
         response = json.dumps({"correct": False, "evaluated": True, "feedback": "编译失败",
-                               "detail": {"compile_ok": False}}, ensure_ascii=False)
+                               "detail": {"compile_ok": False, "compile_error": gcc_error}},
+                              ensure_ascii=False)
         for ptype in ("programming", "fill_blank", "output_predict"):
             with self.subTest(ptype=ptype):
                 result = node_main("grade_result")(
@@ -281,6 +283,19 @@ class TestWorkflowCode(unittest.TestCase):
                 self.assertEqual(json.loads(result["new_records"]), [])
                 self.assertEqual(json.loads(result["new_mistakes"]), [])
                 self.assertIn("不计成绩", result["reply"])
+                self.assertIn(gcc_error, result["reply"])
+
+    def test_infrastructure_error_not_labeled_as_compile_failure(self):
+        response = json.dumps({"correct": None, "evaluated": False, "error_type": "judge_timeout",
+                               "feedback": "判题超时，本次不计成绩。",
+                               "detail": {"compile_ok": False, "compile_error": "判题超时（外层兜底）"}},
+                              ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "basics.format.io", "programming", "true",
+            "int main(void){return 0}", "", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertIn("判题超时", result["reply"])
+        self.assertNotIn("编译没通过", result["reply"])
 
     def test_real_wrong_answer_still_changes_records(self):
         response = json.dumps({"correct": False, "feedback": "输出不对",
