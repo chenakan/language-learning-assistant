@@ -270,6 +270,18 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertEqual(json.loads(result["new_mistakes"]), [])
         self.assertIn("不计成绩", result["reply"])
 
+    def test_compile_failure_any_type_does_not_change_records(self):
+        response = json.dumps({"correct": False, "evaluated": True, "feedback": "编译失败",
+                               "detail": {"compile_ok": False}}, ensure_ascii=False)
+        for ptype in ("programming", "fill_blank", "output_predict"):
+            with self.subTest(ptype=ptype):
+                result = node_main("grade_result")(
+                    response, 200, "basics.format.io", ptype, "true",
+                    "int main(void){return 0}", "", "题", "", "", "[]", "[]")
+                self.assertEqual(json.loads(result["new_records"]), [])
+                self.assertEqual(json.loads(result["new_mistakes"]), [])
+                self.assertIn("不计成绩", result["reply"])
+
     def test_real_wrong_answer_still_changes_records(self):
         response = json.dumps({"correct": False, "feedback": "输出不对",
                                "detail": {"compile_ok": True}}, ensure_ascii=False)
