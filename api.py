@@ -28,6 +28,7 @@ from datetime import datetime
 import requests
 
 import mock
+import state
 
 # ---------- 配置 ----------
 DIFY_BASE_URL = os.getenv("DIFY_BASE_URL", "http://nginx/v1")
@@ -53,6 +54,34 @@ _module_conversation_id = ""
 
 # ---------- 内部工具 ----------
 
+def _dify_user() -> str:
+    """Dify 的 user 字段：优先用当前学号，实现按人隔离。"""
+    sid = ""
+    try:
+        sid = state.current_student()
+    except Exception:
+        pass
+    return sid or DIFY_USER
+
+
+def _state_inputs() -> dict:
+    """把本地错题 / 作答 / 目标打包给工作流。
+
+    字段名与四号位工作流入参严格一致，不能改：
+    mistakes_json / records_json / learning_goals_json
+    """
+    if USE_MOCK:
+        return {}
+    try:
+        return {
+            "mistakes_json": json.dumps(state.mistakes()[-50:], ensure_ascii=False),
+            "records_json": json.dumps(state.records()[-100:], ensure_ascii=False),
+            "learning_goals_json": json.dumps(state.goals(), ensure_ascii=False),
+        }
+    except Exception:
+        return {}
+
+
 def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None) -> dict:
     """调用 Dify 对话 API（阻塞模式，等完整响应后返回）。
 
@@ -64,12 +93,15 @@ def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None) -
     if conversation_id is None:
         conversation_id = get_conversation_id()
     headers = {"Authorization": f"Bearer {DIFY_API_KEY}", "Content-Type": "application/json"}
+    # 每轮把本地数据带给工作流：换会话 / 换设备也能读到（工作流入参名固定）
+    payload_inputs = _state_inputs()
+    payload_inputs.update(inputs or {})
     payload = {
-        "inputs": inputs or {},
+        "inputs": payload_inputs,
         "query": message,
         "response_mode": "blocking",
         "conversation_id": conversation_id or "",
-        "user": DIFY_USER,
+        "user": _dify_user(),
     }
     resp = requests.post(
         f"{DIFY_BASE_URL}/chat-messages",
@@ -106,6 +138,11 @@ def get_conversation_id() -> str:
         cid = st.session_state.get("dify_conversation_id", "")
         if cid:
             return cid
+        # 关掉浏览器后 session_state 会丢，从本地库（按学号隔离）读回来
+        cid = str(state.kv_get(_cid_key(), "") or "")
+        if cid:
+            st.session_state["dify_conversation_id"] = cid
+            return cid
         cid = str(st.query_params.get("cid", "") or "")
         if cid:
             st.session_state["dify_conversation_id"] = cid
@@ -115,12 +152,24 @@ def get_conversation_id() -> str:
         return _module_conversation_id
 
 
+def _cid_key() -> str:
+    """会话 ID 在本地库里的键：按学号隔离，换学号不会串会话。"""
+    try:
+        return f"dify_cid::{state.current_student() or 'default'}"
+    except Exception:
+        return "dify_cid::default"
+
+
 def save_conversation_id(conversation_id: str) -> None:
     """保存 Dify 返回的 conversation_id：内存 + session_state + URL 三处同写。"""
     global _module_conversation_id
     if not conversation_id:
         return
     _module_conversation_id = conversation_id
+    try:
+        state.kv_set(_cid_key(), conversation_id)   # 落库：关浏览器也不丢
+    except Exception:
+        pass
     try:
         import streamlit as st
         st.session_state["dify_conversation_id"] = conversation_id
@@ -136,6 +185,10 @@ def reset_conversation() -> None:
     """丢弃当前 Dify 会话（问答页「清空对话」按钮调用），下一次调用自动开新会话。"""
     global _module_conversation_id
     _module_conversation_id = ""
+    try:
+        state.kv_del(_cid_key())
+    except Exception:
+        pass
     try:
         import streamlit as st
         st.session_state.pop("dify_conversation_id", None)
@@ -182,7 +235,7 @@ def fetch_history(limit: int = 20) -> list:
         r = requests.get(
             f"{DIFY_BASE_URL}/messages",
             headers={"Authorization": f"Bearer {DIFY_API_KEY}"},
-            params={"conversation_id": cid, "user": DIFY_USER, "limit": limit},
+            params={"conversation_id": cid, "user": _dify_user(), "limit": limit},
             timeout=15,
         )
         if r.status_code != 200:
