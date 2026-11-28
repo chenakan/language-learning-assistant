@@ -85,15 +85,15 @@ class CloudConfig:
     base_url 可改，兼容 DeepSeek / 通义 / Moonshot / Kimi 等。
     """
 
-    base_url: str = "https://ws-14tkmo5tuom743xi.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+    base_url: Optional[str] = None
     api_key: Optional[str] = None
-    model: str = "qwen-plus"
+    model: Optional[str] = None
     # 可选：额外 header / 自定义字段
     timeout: float = 60.0
     extra_headers: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        # Key 优先取显式传入，其次取环境变量，绝不写死在代码里。
+        # 显式传参优先，未显式配置（None）时才回退到环境变量 / 内置默认值。
         # 变量名对齐团队 .env.example 标准：CLOUD_BASE_URL / CLOUD_API_KEY / CLOUD_MODEL
         if self.api_key is None:
             self.api_key = (
@@ -102,9 +102,12 @@ class CloudConfig:
                 or os.environ.get("DASHSCOPE_API_KEY")
                 or os.environ.get("OPENAI_API_KEY")
             )
-        # base_url 与 model 也支持从团队标准环境变量读取（显式传参优先）
-        self.base_url = os.environ.get("CLOUD_BASE_URL", self.base_url)
-        self.model = os.environ.get("CLOUD_MODEL", self.model)
+        if self.base_url is None:
+            self.base_url = os.environ.get("CLOUD_BASE_URL") or (
+                "https://ws-14tkmo5tuom743xi.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+            )
+        if self.model is None:
+            self.model = os.environ.get("CLOUD_MODEL") or "qwen-plus"
 
 
 @dataclass
@@ -115,14 +118,17 @@ class LocalConfig:
     这里统一用兼容端点，从而与云端共用同一套请求/解析逻辑。
     """
 
-    base_url: str = "http://localhost:11434/v1"
-    model: str = "qwen2.5-coder:7b"
+    base_url: Optional[str] = None
+    model: Optional[str] = None
     timeout: float = 120.0
 
     def __post_init__(self) -> None:
+        # 显式传参优先，未显式配置（None）时才回退到环境变量 / 内置默认值。
         # 变量名对齐团队 .env.example 标准：LOCAL_BASE_URL / LOCAL_MODEL
-        self.base_url = os.environ.get("LOCAL_BASE_URL", self.base_url)
-        self.model = os.environ.get("LOCAL_MODEL", self.model)
+        if self.base_url is None:
+            self.base_url = os.environ.get("LOCAL_BASE_URL") or "http://localhost:11434/v1"
+        if self.model is None:
+            self.model = os.environ.get("LOCAL_MODEL") or "qwen2.5-coder:7b"
 
 
 class _OpenAICompatibleBackend:
@@ -157,6 +163,9 @@ class _OpenAICompatibleBackend:
             raise LLMError(f"HTTP {e.response.status_code}: {e.response.text[:300]}") from e
         except httpx.HTTPError as e:
             raise LLMError(f"网络/请求失败: {e}") from e
+        except httpx.InvalidURL as e:
+            # httpx.InvalidURL 不属于 HTTPError，单独捕获以纳入降级链
+            raise LLMError(f"URL 无效: {e}") from e
 
         try:
             return data["choices"][0]["message"]["content"]
@@ -184,13 +193,16 @@ class LLMClient:
         self._cloud_cfg = cloud or CloudConfig()
         self._local_cfg = local or LocalConfig()
         self.default_backend = backend
-        # 降级链：默认失败时依次尝试这些后端；若未显式指定，则默认「云端→本地→题库」。
-        self.fallback_backends = fallback_backends or [Backend.LOCAL, Backend.FALLBACK]
+        # 降级链：默认失败时依次尝试这些后端；若未显式指定（None），则默认「云端→本地→题库」。
+        # 注意：空列表 [] 表示「显式禁用降级链」，不能用 `or` 兜底，否则 [] 会被误判为 falsy。
+        self.fallback_backends = (
+            [Backend.LOCAL, Backend.FALLBACK] if fallback_backends is None else list(fallback_backends)
+        )
         # 同一后端的重试次数与退避（秒）
         self.retries = max(0, retries)
         self.retry_backoff = retry_backoff
-        # 题库兜底实例
-        self._bank = question_bank or get_default_bank()
+        # 题库兜底实例（显式传入的 QuestionBank 用 is not None 判断，避免空题库被 or 误判）
+        self._bank = question_bank if question_bank is not None else get_default_bank()
 
         self._cloud_impl = _OpenAICompatibleBackend(
             self._cloud_cfg.base_url,
@@ -228,6 +240,7 @@ class LLMClient:
         order = [backend] + [b for b in self.fallback_backends if b != backend]
         user_prompt = next((m["content"] for m in messages if m["role"] == "user"), "")
 
+        last_err: Optional[Exception] = None
         for b in order:
             if b == Backend.FALLBACK:
                 # 题库兜底：不依赖模型，直接匹配
@@ -238,7 +251,6 @@ class LLMClient:
                 logger.warning("题库兜底未命中: %r", user_prompt[:30])
                 continue
 
-            last_err: Optional[Exception] = None
             for attempt in range(self.retries + 1):
                 try:
                     return self._impl(b).chat(messages, model=model, **kwargs)
@@ -299,7 +311,7 @@ class LLMClient:
 
     @staticmethod
     def _extract_json(text: str) -> Any:
-        """从文本中稳健提取 JSON：整体解析 → 提取首个花括号块。"""
+        """从文本中稳健提取 JSON：整体解析 → 提取首个花括号块或方括号数组。"""
         text = text.strip()
         # 去掉可能的 markdown 代码块围栏
         if text.startswith("```"):
@@ -314,6 +326,7 @@ class LLMClient:
         try:
             return json.loads(text)
         except json.JSONDecodeError:
+            # 先尝试提取花括号对象 {...}
             start = text.find("{")
             end = text.rfind("}")
             if start != -1 and end != -1 and end > start:
@@ -321,7 +334,15 @@ class LLMClient:
                     return json.loads(text[start:end + 1])
                 except json.JSONDecodeError as e:
                     raise LLMError(f"无法解析 JSON 输出: {e}") from e
-            raise LLMError("响应中未找到 JSON 对象")
+            # 再尝试提取方括号数组 [...]
+            arr_start = text.find("[")
+            arr_end = text.rfind("]")
+            if arr_start != -1 and arr_end != -1 and arr_end > arr_start:
+                try:
+                    return json.loads(text[arr_start:arr_end + 1])
+                except json.JSONDecodeError as e:
+                    raise LLMError(f"无法解析 JSON 数组输出: {e}") from e
+            raise LLMError("响应中未找到 JSON 对象或数组")
 
 
 __all__ = [

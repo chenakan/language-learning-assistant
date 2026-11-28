@@ -5,6 +5,15 @@
 
 from __future__ import annotations
 
+import sys
+
+# Windows GBK 控制台打印中文/符号会抛 UnicodeEncodeError，统一用 UTF-8 输出。
+if sys.stdout and hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (ValueError, OSError):
+        pass
+
 from .qa import validate_qa
 from .wrong_question import validate_wrong_question
 
@@ -46,7 +55,7 @@ def main() -> None:
     assert bad_wq_errs, "非法错题未报错"
     print("wrong_question 校验非法示例错误:", bad_wq_errs)
 
-    print("全部校验自测通过 ✔")
+    print("全部校验自测通过 [PASS]")
 
 
 if __name__ == "__main__":
