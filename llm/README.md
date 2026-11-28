@@ -14,7 +14,7 @@
 | `prompts/qa.py` | 早期「出题」场景 Prompt + Schema（含数学例题，已过时） |
 | `prompts/wrong_question.py` | 早期「错题抽取」场景 Prompt + Schema（已过时） |
 | `prompts/validate.py` | 结构化输出校验 + 失败自动重试 |
-| `question_bank.py` | 题库兜底、降级链（云端→本地→题库）、重试+指数退避 |
+| `question_bank.py` | 题库兜底（加载 `data/question_reviewed_86.json` 真实 C 题库）、降级链（云端→本地→题库）、重试+指数退避 |
 | `self_check.py` / `test_degradation.py` / `example.py` | 自检与示例脚本 |
 
 ## 说明
