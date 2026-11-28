@@ -5,7 +5,7 @@
 覆盖分支：
 1. 云端不可用 → 自动降级到本地（Ollama，若已启动则成功）。
 2. 云端+本地均不可用 → 题库兜底命中。
-3. 题库也未命中 → 抛 LLMError。
+3. 题库也未命中 → 返回「暂时无法作答」（F07），不再抛异常。
 4. 单后端重试：用一个必失败的地址验证重试次数。
 """
 
@@ -46,13 +46,13 @@ def test_fallback_to_bank() -> None:
         fallback_backends=[Backend.LOCAL, Backend.FALLBACK],
         retries=0,
     )
-    out = client.chat("请告诉我：水的沸点是多少？")
-    assert "100" in out, f"题库兜底未命中: {out}"
+    out = client.chat("请告诉我：哪种类型属于C语言的浮点类型？")
+    assert "正确答案" in out and "float" in out, f"题库兜底未命中: {out}"
     print("[2] 题库兜底命中，答案:", out)
 
 
 def test_all_fail() -> None:
-    """全部失败且题库未命中，应抛 LLMError。"""
+    """全部失败且题库未命中，应返回「暂时无法作答」而非抛异常（F07）。"""
     bad_cloud = CloudConfig(base_url="http://127.0.0.1:1/v1", api_key="x", timeout=2)
     bad_local = LocalConfig(base_url="http://127.0.0.1:1/v1", timeout=2)
     client = LLMClient(
@@ -62,11 +62,9 @@ def test_all_fail() -> None:
         fallback_backends=[Backend.LOCAL, Backend.FALLBACK],
         retries=0,
     )
-    try:
-        client.chat("一个题库里绝对没有的问题：量子纠缠的薛定谔方程")
-        print("[3] 错误：不应成功")
-    except LLMError as e:
-        print("[3] 全部失败，正确抛出 LLMError")
+    out = client.chat("一个题库里绝对没有的问题：量子纠缠的薛定谔方程")
+    assert out == client.UNAVAILABLE_REPLY, f"未命中时应返回明确答复: {out!r}"
+    print(f"[3] 全部失败且未命中，正确返回: {out}")
 
 
 def test_retry_count() -> None:
@@ -79,7 +77,7 @@ def test_retry_count() -> None:
         retries=2,
         retry_backoff=0,
     )
-    client.chat("水的沸点是多少？")  # 应重试 3 次后降级到题库
+    client.chat("哪种类型属于C语言的浮点类型？")  # 应重试 3 次后降级到题库
     print("[4] 重试逻辑执行完成（日志中可见 3 次尝试后降级）")
 
 
