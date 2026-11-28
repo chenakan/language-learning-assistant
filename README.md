@@ -123,7 +123,63 @@ curl http://127.0.0.1:8001/health                   # 判题服务
 curl -o /dev/null -w "%{http_code}" http://localhost:8080   # Dify
 curl -o /dev/null -w "%{http_code}" http://localhost:8501   # 前端
 ```
+## 学号与数据持久化
 
+### 学号输入
+
+侧边栏顶部有「学号 / 昵称」输入框，所有页面共用。
+
+- 填了学号 → 使用该学号独立的数据（`data/xiaoyi_<学号>.db`）
+- 不填 → 使用默认库 `data/xiaoyi.db`（带演示画像）
+- 学号同时作为 Dify 请求的 `user` 字段
+- 上次使用的学号记在 `data/meta.db`，关掉浏览器再打开会自动恢复
+
+一个学号一个 SQLite 文件，换学号即换库，互不串数据。
+
+### 会话保持
+
+`conversation_id` 三处同写：
+
+```
+session_state → SQLite kv 表 → URL ?cid=
+```
+
+读取顺序相反。所以刷新页面、关掉浏览器重新打开，只要学号不变，都能接回同一条 Dify 会话。
+会话失效（被清理或工作流重新发布）时自动丢旧 ID 重试一次，不会白屏。
+
+### 每轮上报
+
+每次对话请求自动带上三个入参，供工作流读取：
+
+| 字段 | 内容 |
+| --- | --- |
+| `mistakes_json` | 最近 50 条错题 |
+| `records_json` | 最近 100 条作答记录 |
+| `learning_goals_json` | 当前学习目标 |
+
+不依赖 Dify 会话变量，换会话、换设备都能读到。SQLite 是唯一数据源。
+
+### 数据卷
+
+`data/` 必须落盘，否则重建容器清零：
+
+```yaml
+volumes:
+  - ./volumes/frontend-data:/app/frontend/data
+```
+
+容器内路径取决于 Dockerfile 的 `WORKDIR`。团队版是 `/app/frontend`，
+`state.DATA_DIR` 落在 `/app/frontend/data`，挂载点必须与之一致。
+
+### 知识点迁移
+
+知识点已对齐团队标准 43 个，数据源是 `knowledge_ids.json`。
+旧库里的历史 ID 需要迁移：
+
+```bash
+python migrate_knowledge_ids.py            # 预演
+python migrate_knowledge_ids.py --apply    # 执行
+```
 ## ❓ 常见问题（FAQ）
 
 **1. 容器一直 `Restarting`**
