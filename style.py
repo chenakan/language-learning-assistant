@@ -680,7 +680,7 @@ def heat_cell_style(value):
 
 
 def knowledge_heatmap(chapter_mastery_map, cell_values) -> None:
-    """23 知识点掌握度热力图（HTML 网格）。
+    """43 知识点掌握度热力图（HTML 网格）。
     chapter_mastery_map: {章节: 掌握度或None}（行头）
     cell_values: {章节: [(知识点名, 掌握度或None, kid)]}（格子）
     """

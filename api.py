@@ -587,7 +587,7 @@ def extract_mistake(text: str) -> dict:
     if error_type not in _ERROR_TYPES + ("待分析",):
         error_type = mock.error_type_of(data["reason"])
     data["error_type"] = error_type
-    kid = str(payload.get("knowledge_id") or "").strip()
+    kid = mock.normalize_kid(str(payload.get("knowledge_id") or "").strip())
     data["knowledge_id"] = kid if kid in mock.KNOWLEDGE_POINTS else ""
     return data
 
@@ -606,6 +606,7 @@ def generate_question(knowledge_id: str) -> dict:
         return data
 
     # 真实 Dify 调用
+    knowledge_id = mock.normalize_kid(knowledge_id)
     kp_name = mock.KNOWLEDGE_POINTS.get(knowledge_id, {}).get("name", knowledge_id)
     prompt = (
         f"【AI 出题】请针对知识点 {knowledge_id}（{kp_name}）出一道 C 语言练习题，"
@@ -800,7 +801,7 @@ def _normalize_goal(g: dict, snapshot: dict = None) -> dict:
     给出的字段；缺省时按 knowledge_id 从学习报告 goals 快照补齐（快照中的
     状态是四号位已计算好的，仅做字段搬运）；仍缺省则回退「未评估」/ None。
     """
-    kid = g.get("knowledge_id", "")
+    kid = mock.normalize_kid(g.get("knowledge_id", ""))
     out = {
         "knowledge_id": kid,
         "target_score": g.get("target_score"),
@@ -890,6 +891,7 @@ def set_learning_goal(knowledge_id: str, target_score: int, deadline_ts: int) ->
     演示模式：更新本地 SQLite（与 state.py 同步）。
     真实模式：发送自然语言触发 Dify「学习目标」意图。
     """
+    knowledge_id = mock.normalize_kid(knowledge_id)
     if knowledge_id not in mock.KNOWLEDGE_POINTS:
         return {"ok": False, "error": f"知识点 {knowledge_id} 不在白名单中"}
 
