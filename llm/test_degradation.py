@@ -46,8 +46,8 @@ def test_fallback_to_bank() -> None:
         fallback_backends=[Backend.LOCAL, Backend.FALLBACK],
         retries=0,
     )
-    out = client.chat("请告诉我：水的沸点是多少？")
-    assert "100" in out, f"题库兜底未命中: {out}"
+    out = client.chat("请告诉我：哪种类型属于C语言的浮点类型？")
+    assert "正确答案" in out and "float" in out, f"题库兜底未命中: {out}"
     print("[2] 题库兜底命中，答案:", out)
 
 
@@ -77,7 +77,7 @@ def test_retry_count() -> None:
         retries=2,
         retry_backoff=0,
     )
-    client.chat("水的沸点是多少？")  # 应重试 3 次后降级到题库
+    client.chat("哪种类型属于C语言的浮点类型？")  # 应重试 3 次后降级到题库
     print("[4] 重试逻辑执行完成（日志中可见 3 次尝试后降级）")
 
 
