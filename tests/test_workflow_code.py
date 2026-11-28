@@ -284,6 +284,24 @@ class TestWorkflowCode(unittest.TestCase):
                 self.assertEqual(json.loads(result["new_mistakes"]), [])
                 self.assertIn("不计成绩", result["reply"])
                 self.assertIn(gcc_error, result["reply"])
+                self.assertIn("```\n" + gcc_error, result["reply"])
+
+    def test_multiline_answers_wrapped_in_code_block(self):
+        student_code = "#include <stdio.h>\nint main(void){printf(\"1\");return 0;}"
+        ref_code = "#include <stdio.h>\nint main(void){printf(\"2\");return 0;}"
+        response = json.dumps({"correct": False, "evaluated": True, "feedback": "输出不对",
+                               "detail": {"compile_ok": True}}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "basics.format.io", "programming", "true",
+            student_code, ref_code, "编写程序", "", "", "[]", "[]", "参考实现见正确答案")
+        reply = result["reply"]
+        self.assertIn("```\n" + student_code, reply)
+        self.assertIn("```\n" + ref_code, reply)
+        choice = node_main("grade_result")(
+            json.dumps({"correct": False, "evaluated": True, "feedback": "回答错误 ❌ 正确答案是 C。"}),
+            200, "pointer.basic", "choice", "true", "B", "C", "题干", "false", "回答错误", "[]", "[]")
+        self.assertIn("你的答案：B", choice["reply"])
+        self.assertNotIn("```\nB", choice["reply"])
 
     def test_infrastructure_error_not_labeled_as_compile_failure(self):
         response = json.dumps({"correct": None, "evaluated": False, "error_type": "judge_timeout",
