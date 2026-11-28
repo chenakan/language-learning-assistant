@@ -180,6 +180,9 @@ class LLMClient:
     传入 ``fallback_backends`` 可启用降级链（D5 预留）。
     """
 
+    # 所有后端（含题库兜底）均失败且题库未命中时，返回给用户的明确答复（F07）。
+    UNAVAILABLE_REPLY = "暂时无法作答，请稍后再试或换个问题。"
+
     def __init__(
         self,
         backend: Backend = Backend.CLOUD,
@@ -249,7 +252,9 @@ class LLMClient:
                     logger.info("题库兜底命中: %r -> %r", user_prompt[:30], ans)
                     return ans
                 logger.warning("题库兜底未命中: %r", user_prompt[:30])
-                continue
+                # 未命中时明确返回「暂时无法作答」，而非抛异常或返回空串，
+                # 让用户在模型全部失败时仍能得到一句确定的答复（F07）。
+                return self.UNAVAILABLE_REPLY
 
             for attempt in range(self.retries + 1):
                 try:
