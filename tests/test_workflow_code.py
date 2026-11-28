@@ -679,5 +679,73 @@ class TestWorkflowCode(unittest.TestCase):
                                      f'{node["id"]}.{name}')
 
 
+    def test_api_gen_outputs_single_question_json(self):
+        raw = json.dumps([{
+            "knowledge_id": "basics.format.io", "type": "choice",
+            "stem": "scanf 读 int 漏了 & 会怎样？", "options": ["A. 正常", "B. 编译错误", "C. 运行时崩溃或未定义行为", "D. 自动补全"],
+            "answer": "C", "explanation": "缺少地址导致未定义行为", "difficulty": 2, "code": "",
+        }], ensure_ascii=False)
+        result = node_main("gen_check")(raw, "【AI 出题】请针对知识点 basics.format.io 出一道题")
+        payload = json.loads(result["reply"])
+        self.assertEqual(payload["type"], "choice")
+        self.assertEqual(payload["answer"], "C")
+        self.assertEqual(payload["knowledge_id"], "basics.format.io")
+        self.assertIn("stem", payload)
+        self.assertIn("explanation", payload)
+        self.assertEqual(len(json.loads(result["bank"])), 1)
+
+    def test_api_grade_choice_returns_structured_json(self):
+        raw = json.dumps([{
+            "knowledge_id": "basics.format.io", "type": "choice", "stem": "题",
+            "options": ["A. 1", "B. 2", "C. 3", "D. 4"], "answer": "C",
+            "explanation": "解析", "difficulty": 1, "code": "",
+        }], ensure_ascii=False)
+        bank = node_main("gen_check")(raw, "【AI 出题】basics.format.io")["bank"]
+        for answer, expect_correct in (("B. 2", False), ("C. 3", True)):
+            with self.subTest(answer=answer):
+                query = f"【判题】题目编号：AI·basics.format.io；学生作答：{answer}。"
+                prep = node_main("grade_prep")("{}", bank, query)
+                self.assertEqual(prep["ptype"], "choice")
+                self.assertEqual(prep["matched"], "true")
+                resp = json.dumps({"correct": expect_correct, "evaluated": True,
+                                   "feedback": "回答正确 ✅" if expect_correct else "回答错误 ❌"})
+                graded = node_main("grade_result")(
+                    resp, 200, prep["knowledge_id"], prep["ptype"], prep["matched"],
+                    prep["student_answer"], prep["correct_answer"], prep["question_summary"],
+                    prep["l1_correct"], prep["l1_feedback"], "[]", "[]", prep["explanation"], query)
+                payload = json.loads(graded["reply"])
+                self.assertEqual(payload["correct"], expect_correct)
+                self.assertEqual(payload["score"], 100 if expect_correct else 0)
+                self.assertIn(payload["error_type"], ("无", "待分析"))
+                self.assertIn("feedback", payload)
+                self.assertIn("analysis", payload)
+
+    def test_api_grade_without_question_returns_json(self):
+        query = "【判题】题目编号：AI·x；学生作答：B。"
+        prep = node_main("grade_prep")("{}", "[]", query)
+        self.assertEqual(prep["matched"], "false")
+        graded = node_main("grade_result")(
+            "{}", 503, prep["knowledge_id"], prep["ptype"], prep["matched"],
+            prep["student_answer"], prep["correct_answer"], prep["question_summary"],
+            prep["l1_correct"], prep["l1_feedback"], "[]", "[]", "", query)
+        payload = json.loads(graded["reply"])
+        self.assertFalse(payload["correct"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_mistake_outputs_structured_json(self):
+        raw = json.dumps({
+            "question": "if 后误加分号会怎样？", "my_answer": "未提供",
+            "correct_answer": "形成空语句", "correct_answer_from_ai": True,
+            "reason": "分号形成空语句", "error_type": "概念混淆", "knowledge_id": "control.if.else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw, "【错题抽取】请分析错题：if 后面多写了分号")
+        payload = json.loads(result["reply"])
+        self.assertEqual(payload["question"], "if 后误加分号会怎样？")
+        self.assertEqual(payload["error_type"], "概念混淆")
+        self.assertEqual(payload["knowledge_id"], "control.if.else")
+        self.assertIn("correct_answer", payload)
+        self.assertIn("reason", payload)
+
+
 if __name__ == "__main__":
     unittest.main()

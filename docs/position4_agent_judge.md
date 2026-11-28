@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（43 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（47 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -163,6 +163,19 @@ python core/grader_server.py
 - **写入侧仍需五号位闭环**：判题、确认入库、目标节点会输出 `new_records` / `new_mistakes` / `new_goals`，五号位必须把这些结果持久化到 SQLite，并在下一轮作为 inputs 传回。当前 DSL 的变量赋值节点仍写会话变量作为兼容缓存，不能把它当作唯一数据源。
 - **一号位**：导入发布最新 DSL，验证 API `inputs` 每轮生效；若后续改为 Dify HTTP 节点直接读写前端状态服务，再配置网络/SSRF。
 - **五号位**：SQLite 必须挂载持久卷，移除或明确标记演示数据；容器重建后不得回到 5 条演示错题。隐藏输入不是密钥通道，不要传 API Key。
+
+### 结构化 API 模式（前端 api.py 直连契约）
+
+前端 `api.py` 用同一个 Dify 应用的 `/chat-messages`（blocking）+ `_extract_json(answer)` 服务出题/错题/判题，**解析的是 answer 文本里的 JSON，拿不到节点输出**。因此主编排支持「结构化 API 模式」：意图分类器对开头前缀【AI 出题】/【错题抽取】/【判题】/【学习报告】优先路由到对应分支，各分支输出节点检测到前缀时把 answer 输出为前端约定字段的 JSON（自然语言聊天仍输出人话，不受影响）。
+
+| 前端调用 | 触发前缀 | answer JSON 字段 |
+|---|---|---|
+| `generate_question(kid)` | 【AI 出题】 | `knowledge_id / type(choice\|output_predict) / stem / options / answer / explanation / difficulty / code(可选)`，单题对象；同时存入 `last_practice` 供判题上下文 |
+| `grade(qid, answer)` | 【判题】 | `score(0-100) / correct(bool) / error_type / mastery(number\|null) / feedback / analysis`；读 `last_practice[0]` 判分（choice 本地比对、output_predict 进 gcc 沙箱） |
+| `extract_mistake(text)` | 【错题抽取】 | `question / my_answer / correct_answer / reason / error_type / knowledge_id` |
+| `learning_report()` | 【学习报告】 | `type=learning_report / version=1 / reply / report`（见下节） |
+
+判题上下文：前端真实模式 `grade()` 不传正确答案、qid 为前端自造 id，故 Dify 必须靠同一会话里【AI 出题】存入的 `last_practice` 知道题目与正确答案；前端复用 `conversation_id`，链路成立。前端练习页自行把作答/错题写 SQLite，判题 JSON 的 `correct` 即其写库依据。已本地导入发布实测：【AI 出题】→【判题】→【错题抽取】均返回上述 JSON。
 
 ### 四号位 → 五号位学习报告响应契约（v1）
 
