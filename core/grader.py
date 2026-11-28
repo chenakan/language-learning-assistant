@@ -93,7 +93,7 @@ def _run_sandbox(code: str, cases: list, core_dir: str, compare: str = "strict",
         "--read-only", "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges", "--user", "65534:65534",
         "--tmpfs", "/tmp:rw,exec,nosuid,size=64m,mode=1777",
-        "-v", f"{core_dir.replace(chr(92), '/')}:/opt/judge:ro",
+        # runner.py 已烘焙进 c-judge 镜像，不再挂载宿主机目录
         IMAGE, "python3", "/opt/judge/runner.py",
     ]
     try:
@@ -168,8 +168,8 @@ def grade_code(student_code: str, test_cases: list, core_dir: str, compare: str 
                       True, res)
     if not res.get("compile_ok"):
         err = (res.get("compile_error") or "未知编译错误").strip()
-        return {"correct": False, "evaluated": True, "level": "L2",
-                "feedback": "编译没通过 ❌ 别灰心，看看报错：\n" + err[:1500],
+        return {"correct": None, "evaluated": False, "compile_ok": False, "level": "L2",
+                "feedback": "编译没通过 ❌ 看看报错（本次不计成绩）：\n" + err[:1500],
                 "detail": res}
     results = res.get("results", [])
     expected_count = min(len(test_cases), MAX_CASES)

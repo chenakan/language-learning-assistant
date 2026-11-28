@@ -1,0 +1,35 @@
+# 前端镜像：五号位 Streamlit 四页面
+# 基础镜像复用团队已在用的 langgenius/dify-api:1.19.0
+#   原因：国内直连 Docker Hub 会超时（auth.docker.io 不可达），而该镜像评委本来就要拉，不增加下载量
+FROM langgenius/dify-api:1.19.0
+
+USER root
+
+# 用国内镜像源装依赖（直接走 pypi.org 在国内经常超时）
+ENV PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app/frontend
+
+# 依赖统一由 requirements-frontend.txt 管理；先只复制清单，装完依赖再复制源码
+COPY requirements-frontend.txt ./
+RUN /usr/local/bin/python3 -m pip install -r requirements-frontend.txt
+
+COPY . .
+# dify 用户的 home 目录可能不存在，Streamlit 写配置时会报 Permission denied
+RUN mkdir -p /home/dify && chown -R dify:dify /home/dify /app/frontend
+
+USER dify
+
+EXPOSE 8501
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD /usr/local/bin/python3 -c "import urllib.request;urllib.request.urlopen('http://localhost:8501/_stcore/health')" || exit 1
+
+# 清掉 dify-api 自带的 entrypoint，否则会去跑 Dify 的启动脚本
+ENTRYPOINT []
+CMD ["/usr/local/bin/python3", "-m", "streamlit", "run", "main.py", \
+     "--server.port=8501", \
+     "--server.address=0.0.0.0", \
+     "--server.headless=true"]

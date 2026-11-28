@@ -1,0 +1,14 @@
+# 白名单式忽略：只把前端运行需要的文件送进构建上下文
+# 目的：避免把 deploy/volumes（数据库文件，数 GB）、.git、llm 等打进去
+*
+!main.py
+!api.py
+!mock.py
+!state.py
+!style.py
+!requirements-frontend.txt
+!Dockerfile.frontend
+!pages
+!pages/**
+!fixtures
+!fixtures/**

@@ -1,93 +1,181 @@
 # C语言智能学习助手 (C-Language AI Tutor)
 
+> 面向 C 语言初学者的「学 — 练 — 测」闭环助教：问知识点、录错题、按薄弱点出题、看掌握度。
+> 基于 Dify 工作流编排 + 通义千问 + 自建判题沙箱，`docker compose up -d` 一键启动。
+
 ## 📖 项目简介
 
-本项目是一款专为 C 语言初学者设计的智能学习辅助工具。基于强大的 Dify 工作流引擎搭建，解决初学者“遇到报错看不懂、错题无法归类、复习没有针对性”的痛点。提供知识点问答、错题智能整理、薄弱点针对性练习等“学-练-测”闭环服务。
+通用对话模型只能回答「这道题答案是什么」。本项目把范围收窄到 **C 语言一门课**，用知识点体系把四件事串成闭环：
+
+1. **问知识**：限定学科的问答，带教材引用出处
+2. **录错题**：一句话描述，模型抽取成结构化错题并归到知识点
+3. **练弱项**：按掌握度最低的知识点出题，可判对错（选择题本地比对，代码题真编译运行）
+4. **看进度**：掌握度、错题分布、7 日趋势、学习目标差距
 
 ## 🛠️ 技术栈与架构
 
-- **核心底座**：Dify (Docker 容器化部署)
-- **大语言模型**：DeepSeek / 智谱 GLM (支持云端 API 接入)
-- **知识库**：RAG (检索增强生成) 技术，基于本地 C 语言教材与题库
-- **开发工具**：Git, GitHub, VS Code, Docker
+| 层 | 选型 | 说明 |
+|---|---|---|
+| 编排 | Dify 1.19.0 | 9 类意图路由 + 会话变量，容器化部署（16 个容器） |
+| 模型 | 通义千问 `qwen-plus` / `qwen-flash` | 通过 Dify 官方 `tongyi` 插件（0.2.27+）接入 |
+| 检索 | Dify 知识库（RAG） | 语料为 `data/knowledge/chapter1-7.md`，共 7 章知识点卡片 |
+| 判题 | 自建服务 `core/` + gcc 沙箱 | 每次判题启动一次性容器：禁网、限内存 256MB、限 CPU、超时 kill |
+| 前端 | Streamlit（5 个页面） | 端口 8501，通过 Dify 应用 API 调用工作流 |
+| 数据 | Dify 会话变量 | 错题、练习记录、掌握度、学习目标，按学生会话保存 |
+
+**请求链路**：`浏览器(8501) → Streamlit 容器 → nginx → Dify api → 知识点检索 / 模型 / 判题服务(8001)`
 
 ## 📂 目录结构说明
 
-- `assets/`：存放 README 中引用的截图和图片（网页显示用）
-- `data/`：示例数据：C 语言知识点文档、题库文件（需导入 Dify）
-- `deploy/`：Dify 的 Docker 部署配置（核心启动文件）
-- `dify_dsl/`：Dify 导出的应用与工作流 .yml 配置文件
-- `docs/`：项目文档、答辩 PPT 与演示视频
-- `.gitignore`：Git 忽略文件配置
+```text
+.
+├── deploy/                  # Dify 部署配置（核心启动目录）
+│   ├── docker-compose.yml   # Dify + 判题服务 + 前端 的编排
+│   ├── .env.example         # 环境变量模板（复制成 .env 使用）
+│   └── envs/                # 各类默认配置
+├── dify_dsl/                # Dify 导出的应用与工作流
+│   └── c_language_tutor_agent.yml   # 主工作流（唯一需要导入的文件）
+├── core/                    # 判题服务
+│   ├── grader.py            # 分级判题逻辑（选择/输出预测/编程）
+│   ├── grader_server.py     # HTTP 服务，默认 8001
+│   ├── runner.py            # 沙箱内执行脚本
+│   ├── Dockerfile.judge     # 沙箱镜像（gcc + python3）
+│   └── Dockerfile.grader    # 判题服务镜像
+├── data/                    # 数据
+│   ├── knowledge/           # 知识点卡片（chapter1-7.md）
+│   └── question*.json       # 题库
+├── pages/                   # 前端页面（Streamlit 多页面）
+├── main.py / api.py / state.py / style.py / mock.py   # 前端入口与模块
+├── docs/                    # 项目文档与答辩材料
+├── tests/                   # 测试脚本
+└── llm/                     # 早期自研模型客户端（不参与运行，过程留档）
+```
 
-## 🚀 环境搭建与启动步骤
+## 🚀 环境搭建与启动
 
-### 环境要求
+**环境要求**
 
-- 操作系统：Windows / macOS / Linux
-- 内存要求：至少 4GB（推荐 8GB，Dify 启动需要运行多个容器）
-- 必备软件：Docker Desktop（请提前安装并启动）
+- Docker Desktop 4.30+（含 Compose v2，`docker compose version` 可验证）
+- 内存 8GB 以上（Dify 会同时跑 16 个容器）、磁盘 10GB 可用
+- 无需本地安装 Python / Node，全部在容器内
 
-### 步骤一：启动 Dify 平台底座
+**第一步：启动 Dify 底座**
 
-1. 在终端中进入本项目的 `deploy` 目录，执行：`cd deploy`
-2. 复制环境变量模板（真实 .env 包含敏感信息，需自行生成），执行：`cp .env.example .env`
-3. 一键启动所有 Dify 服务，执行：`docker compose up -d`
+```bash
+git clone https://github.com/chenakan/language-learning-assistant.git
+cd language-learning-assistant/deploy
+cp .env.example .env
 
-等待 2-5 分钟，直到终端显示所有服务 Started 或 Healthy。打开浏览器访问 `http://localhost:8080` 即可看到 Dify 的初始化界面。
+# 判题沙箱镜像（compose 不会自动构建这一层）
+docker build -f ../core/Dockerfile.judge -t c-judge:local ../core
 
-*(注：容器内的数据持久化路径已通过 docker-compose.yml 映射到本地 deploy/volumes/ 目录，重启容器数据不丢失。)*
+docker compose up -d
+docker compose ps          # 全部 Up，db_postgres/api/local_sandbox 显示 healthy
+```
 
-### 步骤二：导入 AI 应用配置 (DSL)
+**第二步：初始化 Dify（浏览器操作）**
 
-登录 Dify 后，在主页点击【导入 DSL 文件】。选择本项目 `dify_dsl/` 目录下的 .yml 文件完成导入。
+1. 打开 `http://localhost:8080`，创建管理员账号
+2. 设置 → 插件 → 市场 → 搜索 `tongyi` → 安装（0.2.27 及以上）
+3. 设置 → 模型供应商 → 通义千问 → 填入你自己的 DashScope API Key
+4. 知识库 → 新建 → 上传 `data/knowledge/chapter1-7.md`（选 `text-embedding-v4`），等待索引完成
+5. 【导入 DSL 文件】→ 选 `dify_dsl/c_language_tutor_agent.yml`
+6. 打开导入的应用 → 点【知识点检索（RAG）】节点 → 重新选中刚建的知识库 → 发布
+7. 应用左侧【访问 API】→ 创建 API 密钥 → 复制 `app-` 开头的字符串
 
-### 步骤三：配置大模型 API Key
+**第三步：接上前端**
 
-点击 Dify 右上角头像 -> 设置 -> 模型供应商。填入您自己的 API Key（如 DeepSeek 或 智谱）。项目严格遵守安全规范，未将真实 Key 提交至仓库。
+```bash
+# 在 deploy/.env 中填入密钥，并关闭演示模式
+DIFY_API_KEY=app-你的密钥
+USE_MOCK=0
 
-### 步骤四：导入示例数据与知识库（⚠️重要）
+docker compose up -d streamlit
+```
 
-**注意：Dify 导出的 DSL 文件不包含实际文档内容。**
+打开 `http://localhost:8501` 即可看到五个页面。
 
-1. 在 Dify 侧边栏点击【知识库】 -> 【新建知识库】。
-2. 将本项目 `data/` 目录下的示例题库文档上传。
-3. 回到导入的应用中，进入“知识库”节点，将其替换为您刚创建的知识库。
+> 端口说明：8080 Dify ／ 8501 前端 ／ 8001 判题服务（仅本机）。端口冲突时改 `.env` 里的 `EXPOSE_NGINX_PORT`、`EXPOSE_STREAMLIT_PORT`。
 
-### 步骤五：运行体验
+## ✅ 功能清单与验证方式
 
-返回应用首页，点击“运行”，即可直接使用示例数据体验完整的问答与出题流程。
+| 功能 | 怎么验 | 预期结果 |
+|---|---|---|
+| 知识点问答 | 在【智能答疑】问「指针和数组名有什么区别」 | 给出解释 + 代码示例，并列出引用来源 |
+| 学科限定 | 问「2x+3=7 怎么解」 | 原则上引导回 C 语言问题 |
+| 错题录入 | 说「帮我记录一道错题：我 if 后面多写了分号」 | 输出错题卡片（题目/我的答案/正确答案/知识点） |
+| 错题确认 | 回「确认」 | 提示已保存，并计入一次错误作答 |
+| 针对性出题 | 说「我指针学得不好，出 3 道练习题」 | 出 3 道题，标注知识点与难度 |
+| 选择题判题 | 出题后回「第1题选B」 | 立即判对错，掌握度随之变化 |
+| 代码题判题 | 说「出一道编程题，读两个整数输出和」，再贴完整 C 代码 | 真编译运行，用例全部通过或指出差异 |
+| 成绩保护 | 提交编译不过的代码 | 提示编译错误，**本次不计成绩、不写错题本** |
+| 学习目标 | 说「我要在一周内把指针基础学到80分」 | 保存目标并显示截止日期 |
+| 前端五个页面 | 打开 8501 逐页点击 | 问答/错题本/练习/报告/目标均可打开 |
 
-## 📝 项目文档与答辩材料
+> 作答说明：选择题回选项字母；**输出预测题**回程序输出结果；只有**编程题**才贴完整 C 代码。
+> 若题目类型与提交内容不匹配，系统会提示重新作答，且本次不计成绩。
 
-- **详细方案设计与问题记录**：请查阅 `docs/` 目录。
-- **答辩演示 PPT**：请查阅 `docs/` 目录。
-- **演示 Demo 视频**：由于本项目依赖本地容器化环境，未提供公网在线 Demo。但在 `docs/` 目录下准备了完整的系统运行演示视频（防答辩现场断网备用），可直接下载观看。
+**自检命令**
 
-## ⚠️ 常见问题排查 (FAQ)
+```bash
+docker compose ps                                   # 服务是否齐全
+curl http://127.0.0.1:8001/health                   # 判题服务
+curl -o /dev/null -w "%{http_code}" http://localhost:8080   # Dify
+curl -o /dev/null -w "%{http_code}" http://localhost:8501   # 前端
+```
 
-在实际部署和开发过程中，我们遇到了以下典型问题并已解决，供参考：
+## ❓ 常见问题（FAQ）
 
-- **1. Docker 启动时报错 `port is already allocated` (端口被占用)**：本机 8080 或 5003 端口被其他程序占用。解决方案：打开 `deploy/.env` 文件，将 `EXPOSE_NGINX_PORT=8080` 修改为其他空闲端口（如 8081），然后重新执行 `docker compose down` 和 `docker compose up -d`。
-- **2. Git 提交时出现数千个 `volumes` 文件变动**：Docker 运行中会持续向 `deploy/volumes` 写入数据。解决方案：已在 `.gitignore` 中严格配置过滤，若本地缓存死锁，请执行 `git rm -r -f --cached deploy/volumes` 清理。
-- **3. Docker 镜像拉取缓慢**：国内网络访问受限。解决方案：在 Docker Desktop 的 Settings 中配置国内镜像加速器地址。
+**1. 容器一直 `Restarting`**
+`deploy/.env` 里的 `DIFY_AGENT_LOCAL_SANDBOX_AUTH_TOKEN` 为空。填任意非空字符串后 `docker compose up -d`。模板里已预填占位值。
 
-## ✅ 已验证的功能清单
+**2. 页面 500，日志出现 `relation "dify_setups" does not exist`**
+首次建库的迁移被跳过（多个容器抢迁移锁）。补跑一次：`docker compose exec api flask upgrade-db`。
 
-- [x] C语言知识点精准问答（带引用溯源）
-- [x] 错题录入与自动按知识点打标签归类
-- [x] 学习进度与掌握度百分比记录
-- [x] Dify 平台 Docker 环境一键复现
+**3. 代码题判题提示「判题服务暂时不可用」**
+两个原因：① 沙箱镜像没构建 → 执行第一步的 `docker build`；② Dify 的 SSRF 防护拦截了 `host.docker.internal` → 确认 `.env` 里有 `SSRF_PROXY_ALLOW_PRIVATE_DOMAINS=host.docker.internal`，然后 `docker compose up -d ssrf_proxy`。
 
-## ⚠️ 已知问题与降级方案
+**4. 端口被占用**
+改 `deploy/.env`：`EXPOSE_NGINX_PORT=8081`（或 `EXPOSE_STREAMLIT_PORT`），重新 `up -d`。
 
-- **代码沙箱判题**：受限于 Dify 平台特性与开发时间，当前判题采用大模型逻辑分析（LLM 校验）而非真实环境编译运行。未来计划通过 API 扩展接入真实的 gcc 编译沙箱。
-- **联网搜索**：为保证“限定学科、不跑题”的教学定位，暂未引入联网搜索工具。
+**5. 镜像拉取很慢或失败**
+Dify 相关镜像体积较大，可在 Docker Desktop 里配置国内加速器；前端镜像复用 `dify-api` 作为基础镜像，不额外拉取。
+
+## ⚠️ 已知问题与未完成部分
+
+- **判题隔离边界**：学生代码在一次性容器中编译运行（禁网、限内存、限 CPU、超时终止），属于容器级隔离，未引入 gVisor 等内核级沙箱；适用于教学演示场景。
+- **在线 Demo**：整套服务依赖本地 Dify 与模型额度，未部署公网地址，演示以本地运行为准。
+
+> 使用提示：学习数据按对话保存。演示与试用时建议使用同一学号进入，数据可在该会话中持续累计。
 
 ## 👥 团队分工
 
-- **1号位**：架构与工程化（Dify 部署、Docker 配置、README 编写、Git 管理）
-- **2号位**：数据处理与 RAG 检索（C语言题库整理、知识库切分与构建）
-- **3号位**：大模型与 Prompt 工程（API 接入、结构化输出校验）
-- **4号位**：Agent 逻辑与工具开发（工作流编排、判题逻辑实现）
-- **5号位**：前端交互、统筹与 PPT（界面体验、项目文档、答辩视频录制）
+| 号位 | 成员 | 负责内容 |
+|---|---|---|
+| 1 号位 | 1jinsi2 | 架构与工程化：Dify 容器化部署、判题服务容器化、README、复现验证 |
+| 2 号位 | chenakan | 数据与题库：知识点卡片 7 章、题库整理、仓库管理与合并 |
+| 3 号位 | ellery789 | 模型与提示词：各场景 Prompt 设计、模型客户端、评测集 |
+| 4 号位 | YJH2892 | Agent 与判题：工作流编排、意图路由、试卷质检、判题沙箱与测试 |
+| 5 号位 | hejunyu | 前端交互：Streamlit 五页面、录入流程、图表与演示材料 |
+
+## 📚 文档与答辩材料
+
+| 文件 | 内容 |
+|---|---|
+| `docs/frontend.md` | 前端开发手册：页面说明、数据契约、联调验证 |
+| `docs/position4_agent_judge.md` | 判题服务设计与沙箱边界 |
+| `docs/design.md` | 方案设计与踩坑记录 |
+| `docs/evaluation.md` | 功能自检与样例评测 |
+| `docs/答辩演示.pptx` | 答辩 PPT |
+| `docs/demo.mp4` | 演示视频（现场断网时备用） |
+
+## 🧪 测试
+
+```bash
+python tests/test_workflow_code.py   # 工作流代码节点校验（需 PyYAML）
+python tests/test_grader.py          # 判题服务测试（需 Docker 与 c-judge:local 镜像）
+```
+
+---
+
+**提交截止**：2026-12-06 ｜ **仓库**：https://github.com/chenakan/language-learning-assistant

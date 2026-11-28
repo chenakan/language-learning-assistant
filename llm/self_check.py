@@ -15,7 +15,9 @@ from .client import Backend, LLMClient, LLMError
 
 
 def check_cloud() -> bool:
-    client = LLMClient(backend=Backend.CLOUD)
+    # 自检时禁用降级链，确保结果只反映云端后端真实状态，
+    # 避免云端宕机但本地 Ollama 存活时误报 "[OK] 云端连通"。
+    client = LLMClient(backend=Backend.CLOUD, fallback_backends=[])
     try:
         client.chat("请只回复两个字：正常", model=None)
         print("[OK] 云端 backend 连通")
@@ -26,7 +28,8 @@ def check_cloud() -> bool:
 
 
 def check_local() -> bool:
-    client = LLMClient(backend=Backend.LOCAL)
+    # 同理，本地自检也禁用降级链，仅反映本地 Ollama 真实状态。
+    client = LLMClient(backend=Backend.LOCAL, fallback_backends=[])
     try:
         client.chat("请只回复两个字：正常", model=None)
         print("[OK] 本地 Ollama backend 连通")
