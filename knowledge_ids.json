@@ -76,7 +76,7 @@
   },
   {
     "id": "array.parameter.decay",
-    "name": "数组作为参数传递",
+    "name": "数组传参与指针退化",
     "chapter": "数组与字符串"
   },
   {
@@ -116,7 +116,7 @@
   },
   {
     "id": "func.array.parameter",
-    "name": "数组作为参数退化为指针",
+    "name": "数组作为函数参数退化为指针",
     "chapter": "函数"
   },
   {
@@ -190,7 +190,7 @@
     "chapter": "指针与内存"
   },
   {
-    "id": "preprocess.macro",
+    "id": "preprocessor.macro",
     "name": "宏定义与副作用",
     "chapter": "预处理与标准库"
   },
