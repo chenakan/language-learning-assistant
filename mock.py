@@ -41,7 +41,7 @@ LEGACY_ID_MAP = {
     "memory.malloc_free": "memory.malloc.free",
     "struct.basic": "struct.array",
     "file.basic": "file.open.mode",
-    "preproc.macro": "preprocess.macro",
+    "preproc.macro": "preprocessor.macro",
     "preproc.include": "preprocessor.header.guard",
     "stdlib.common": "stdlib.formatted.io",
 }
@@ -142,7 +142,7 @@ QUESTIONS = [
         "difficulty": 1,
     },
     {
-        "id": "q_preproc_001", "knowledge_id": "preprocess.macro", "type": "output_predict",
+        "id": "q_preproc_001", "knowledge_id": "preprocessor.macro", "type": "output_predict",
         "stem": "这段代码输出什么？",
         "code": "#define SQ(x) x*x\nprintf(\"%d\\n\", SQ(1+2));",
         "options": [], "answer": "5",
@@ -327,7 +327,7 @@ MOCK_MISTAKE_CASES = [
         "keywords": ["宏", "#define"],
         "result": {
             "reason": "带参宏没加括号，文本替换后运算优先级出错（概念混淆）",
-            "knowledge_id": "preprocess.macro",
+            "knowledge_id": "preprocessor.macro",
         },
     },
 ]
@@ -476,7 +476,7 @@ SUGGESTIONS = {
     "control.if.else": "把 = 与 == 的混淆题集中重做 5 道，养成写完条件回读一遍的习惯",
     "string.termination": "对比记忆 sizeof 与 strlen：一个算容量含 '\\0'，一个数长度不含",
     "func.recursion": "先画递归调用树再写代码，从阶乘、斐波那契两个经典题入手",
-    "preprocess.macro": "记住「宏是文本替换」，带参宏必须加括号 ((x)*(x))，做 3 道展开题",
+    "preprocessor.macro": "记住「宏是文本替换」，带参宏必须加括号 ((x)*(x))，做 3 道展开题",
 }
 
 SUGGESTION_DEFAULT = "先看对应知识点卡片，再做 5 道针对性练习，错题及时归因入库"

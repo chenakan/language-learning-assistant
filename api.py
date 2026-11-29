@@ -82,13 +82,15 @@ def _state_inputs() -> dict:
         return {}
 
 
-def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None) -> dict:
+def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None,
+               keep_session: bool = True) -> dict:
     """调用 Dify 对话 API（阻塞模式，等完整响应后返回）。
 
     - conversation_id 传 None 时自动沿用当前保存的会话（跨页面上下文连续）；
       传 "" 则强制开启新会话。
-    - 返回 Dify 原始响应 dict：{ answer, conversation_id, metadata, ... }，
-      并把 conversation_id 保存下来供后续调用复用。
+    - keep_session=False：结构化接口专用。不读也不写主对话的 conversation_id，
+      每次都是独立会话，避免主对话上下文干扰工作流的前缀路由。
+    - 返回 Dify 原始响应 dict：{ answer, conversation_id, metadata, ... }。
     """
     if conversation_id is None:
         conversation_id = get_conversation_id()
@@ -122,7 +124,8 @@ def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None) -
         )
     resp.raise_for_status()
     data = resp.json()
-    save_conversation_id(data.get("conversation_id", "") or "")
+    if keep_session:
+        save_conversation_id(data.get("conversation_id", "") or "")
     return data
 
 
@@ -574,7 +577,7 @@ def extract_mistake(text: str) -> dict:
         "knowledge_id（团队知识点白名单中的 ID，无法归类置空串）。"
         "不得编造学生答案或正确答案。\n\n错题记录：" + text
     )
-    resp = _dify_chat(prompt)
+    resp = _dify_chat(prompt, conversation_id="", keep_session=False)
     payload = _extract_json(resp.get("answer", "")) or {}
 
     data = {
@@ -616,7 +619,7 @@ def generate_question(knowledge_id: str) -> dict:
         "output_predict 题另附 code 字段，完整可运行 C 代码）/ explanation（解析）/ "
         "difficulty（1-3）。"
     )
-    resp = _dify_chat(prompt)
+    resp = _dify_chat(prompt, conversation_id="", keep_session=False)
     payload = _extract_json(resp.get("answer", "")) or {}
 
     qtype = payload.get("type")
@@ -674,7 +677,7 @@ def grade(qid: str, answer: str, correct_answer: str = None) -> dict:
     )
     if correct_answer is not None:
         prompt += f" 该题正确答案：{correct_answer}。"
-    resp = _dify_chat(prompt)
+    resp = _dify_chat(prompt, conversation_id="", keep_session=False)
     payload = _extract_json(resp.get("answer", ""))
 
     if payload is None:
@@ -754,7 +757,7 @@ def fetch_learning_report() -> dict:
         return None  # 演示模式走本地模拟
 
     # 真实 Dify 调用
-    resp = _dify_chat("生成我的学习报告")
+    resp = _dify_chat("生成我的学习报告", conversation_id="", keep_session=False)
     answer = resp.get("answer", "")
 
     # 尝试解析 JSON
@@ -866,10 +869,17 @@ def get_learning_goals() -> list:
             out.append(item)
         return out
 
-    # 真实模式：先尝试「查看我的学习目标」意图
+    # 真实模式：本地库是唯一数据源，有数据就以本地为准
+    import state
+    local_goals = state.goals()
+    if local_goals:
+        snapshot = _report_goals_snapshot()
+        return [_normalize_goal(g, snapshot) for g in local_goals]
+
+    # 本地为空时，再尝试「查看我的学习目标」意图
     raw_goals = None
     try:
-        resp = _dify_chat("查看我的学习目标")
+        resp = _dify_chat("查看我的学习目标", conversation_id="", keep_session=False)
         payload = _extract_json(resp.get("answer", ""))
         if payload and payload.get("type") == "learning_goals":
             raw_goals = payload.get("goals", []) or []
@@ -904,7 +914,10 @@ def set_learning_goal(knowledge_id: str, target_score: int, deadline_ts: int) ->
     try:
         deadline_str = datetime.fromtimestamp(int(deadline_ts)).strftime("%Y-%m-%d")
         msg = f"我要把{knowledge_id}学到{target_score}分，期限到{deadline_str}"
-        resp = _dify_chat(msg)
+        resp = _dify_chat(msg, conversation_id="", keep_session=False)
+        # 本地库是唯一数据源：Dify 确认后必须落库，否则「当前目标」读不到
+        import state
+        state.set_goal(knowledge_id, target_score, deadline_ts)
         return {"ok": True, "raw": resp}
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
@@ -919,7 +932,9 @@ def clear_learning_goal(knowledge_id: str) -> dict:
 
     try:
         msg = f"清除{knowledge_id}的学习目标"
-        resp = _dify_chat(msg)
+        resp = _dify_chat(msg, conversation_id="", keep_session=False)
+        import state
+        state.clear_goal(knowledge_id)
         return {"ok": True, "raw": resp}
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
