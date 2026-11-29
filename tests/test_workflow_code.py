@@ -270,6 +270,51 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertEqual(json.loads(result["new_mistakes"]), [])
         self.assertIn("不计成绩", result["reply"])
 
+    def test_compile_failure_any_type_does_not_change_records(self):
+        gcc_error = "main.c:3:12: error: expected ';' before '}' token"
+        response = json.dumps({"correct": False, "evaluated": True, "feedback": "编译失败",
+                               "detail": {"compile_ok": False, "compile_error": gcc_error}},
+                              ensure_ascii=False)
+        for ptype in ("programming", "fill_blank", "output_predict"):
+            with self.subTest(ptype=ptype):
+                result = node_main("grade_result")(
+                    response, 200, "basics.format.io", ptype, "true",
+                    "int main(void){return 0}", "", "题", "", "", "[]", "[]")
+                self.assertEqual(json.loads(result["new_records"]), [])
+                self.assertEqual(json.loads(result["new_mistakes"]), [])
+                self.assertIn("不计成绩", result["reply"])
+                self.assertIn(gcc_error, result["reply"])
+                self.assertIn("```\n" + gcc_error, result["reply"])
+
+    def test_multiline_answers_wrapped_in_code_block(self):
+        student_code = "#include <stdio.h>\nint main(void){printf(\"1\");return 0;}"
+        ref_code = "#include <stdio.h>\nint main(void){printf(\"2\");return 0;}"
+        response = json.dumps({"correct": False, "evaluated": True, "feedback": "输出不对",
+                               "detail": {"compile_ok": True}}, ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "basics.format.io", "programming", "true",
+            student_code, ref_code, "编写程序", "", "", "[]", "[]", "参考实现见正确答案")
+        reply = result["reply"]
+        self.assertIn("```\n" + student_code, reply)
+        self.assertIn("```\n" + ref_code, reply)
+        choice = node_main("grade_result")(
+            json.dumps({"correct": False, "evaluated": True, "feedback": "回答错误 ❌ 正确答案是 C。"}),
+            200, "pointer.basic", "choice", "true", "B", "C", "题干", "false", "回答错误", "[]", "[]")
+        self.assertIn("你的答案：B", choice["reply"])
+        self.assertNotIn("```\nB", choice["reply"])
+
+    def test_infrastructure_error_not_labeled_as_compile_failure(self):
+        response = json.dumps({"correct": None, "evaluated": False, "error_type": "judge_timeout",
+                               "feedback": "判题超时，本次不计成绩。",
+                               "detail": {"compile_ok": False, "compile_error": "判题超时（外层兜底）"}},
+                              ensure_ascii=False)
+        result = node_main("grade_result")(
+            response, 200, "basics.format.io", "programming", "true",
+            "int main(void){return 0}", "", "题", "", "", "[]", "[]")
+        self.assertEqual(json.loads(result["new_records"]), [])
+        self.assertIn("判题超时", result["reply"])
+        self.assertNotIn("编译没通过", result["reply"])
+
     def test_real_wrong_answer_still_changes_records(self):
         response = json.dumps({"correct": False, "feedback": "输出不对",
                                "detail": {"compile_ok": True}}, ensure_ascii=False)
@@ -632,6 +677,74 @@ class TestWorkflowCode(unittest.TestCase):
                 if name in expected:
                     self.assertEqual(variable["value_selector"], expected[name],
                                      f'{node["id"]}.{name}')
+
+
+    def test_api_gen_outputs_single_question_json(self):
+        raw = json.dumps([{
+            "knowledge_id": "basics.format.io", "type": "choice",
+            "stem": "scanf 读 int 漏了 & 会怎样？", "options": ["A. 正常", "B. 编译错误", "C. 运行时崩溃或未定义行为", "D. 自动补全"],
+            "answer": "C", "explanation": "缺少地址导致未定义行为", "difficulty": 2, "code": "",
+        }], ensure_ascii=False)
+        result = node_main("gen_check")(raw, "【AI 出题】请针对知识点 basics.format.io 出一道题")
+        payload = json.loads(result["reply"])
+        self.assertEqual(payload["type"], "choice")
+        self.assertEqual(payload["answer"], "C")
+        self.assertEqual(payload["knowledge_id"], "basics.format.io")
+        self.assertIn("stem", payload)
+        self.assertIn("explanation", payload)
+        self.assertEqual(len(json.loads(result["bank"])), 1)
+
+    def test_api_grade_choice_returns_structured_json(self):
+        raw = json.dumps([{
+            "knowledge_id": "basics.format.io", "type": "choice", "stem": "题",
+            "options": ["A. 1", "B. 2", "C. 3", "D. 4"], "answer": "C",
+            "explanation": "解析", "difficulty": 1, "code": "",
+        }], ensure_ascii=False)
+        bank = node_main("gen_check")(raw, "【AI 出题】basics.format.io")["bank"]
+        for answer, expect_correct in (("B. 2", False), ("C. 3", True)):
+            with self.subTest(answer=answer):
+                query = f"【判题】题目编号：AI·basics.format.io；学生作答：{answer}。"
+                prep = node_main("grade_prep")("{}", bank, query)
+                self.assertEqual(prep["ptype"], "choice")
+                self.assertEqual(prep["matched"], "true")
+                resp = json.dumps({"correct": expect_correct, "evaluated": True,
+                                   "feedback": "回答正确 ✅" if expect_correct else "回答错误 ❌"})
+                graded = node_main("grade_result")(
+                    resp, 200, prep["knowledge_id"], prep["ptype"], prep["matched"],
+                    prep["student_answer"], prep["correct_answer"], prep["question_summary"],
+                    prep["l1_correct"], prep["l1_feedback"], "[]", "[]", prep["explanation"], query)
+                payload = json.loads(graded["reply"])
+                self.assertEqual(payload["correct"], expect_correct)
+                self.assertEqual(payload["score"], 100 if expect_correct else 0)
+                self.assertIn(payload["error_type"], ("无", "待分析"))
+                self.assertIn("feedback", payload)
+                self.assertIn("analysis", payload)
+
+    def test_api_grade_without_question_returns_json(self):
+        query = "【判题】题目编号：AI·x；学生作答：B。"
+        prep = node_main("grade_prep")("{}", "[]", query)
+        self.assertEqual(prep["matched"], "false")
+        graded = node_main("grade_result")(
+            "{}", 503, prep["knowledge_id"], prep["ptype"], prep["matched"],
+            prep["student_answer"], prep["correct_answer"], prep["question_summary"],
+            prep["l1_correct"], prep["l1_feedback"], "[]", "[]", "", query)
+        payload = json.loads(graded["reply"])
+        self.assertFalse(payload["correct"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_mistake_outputs_structured_json(self):
+        raw = json.dumps({
+            "question": "if 后误加分号会怎样？", "my_answer": "未提供",
+            "correct_answer": "形成空语句", "correct_answer_from_ai": True,
+            "reason": "分号形成空语句", "error_type": "概念混淆", "knowledge_id": "control.if.else",
+        }, ensure_ascii=False)
+        result = node_main("validate")(raw, "【错题抽取】请分析错题：if 后面多写了分号")
+        payload = json.loads(result["reply"])
+        self.assertEqual(payload["question"], "if 后误加分号会怎样？")
+        self.assertEqual(payload["error_type"], "概念混淆")
+        self.assertEqual(payload["knowledge_id"], "control.if.else")
+        self.assertIn("correct_answer", payload)
+        self.assertIn("reason", payload)
 
 
 if __name__ == "__main__":

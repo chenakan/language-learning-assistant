@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（40 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（47 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -67,7 +67,9 @@ python core/grader_server.py
 
 沙箱边界（§8.5）：`--network none` 禁网络、内存 256MB、0.5 CPU、进程数 64、/tmp 64MB；容器根文件系统只读、移除全部 capabilities、启用 no-new-privileges，并以非 root 用户运行；编译超时 10s、单用例运行超时 5s，外层按 `10s + min(用例数,20) × 5s + 20s` 动态兜底（30–130s）并强制清理容器；Dify HTTP 读取超时同步为 150s。返回输出截断 64KB、测试用例上限 20 个。程序非零退出会判为失败；输出预测题按空白分词比对（聊天输入不保留换行）；填空/编程题仍按忽略首尾空白后的文本精确比对。
 
-**计分与异常边界**：Docker/镜像不可用返回结构化 `error_type=judge_unavailable`、`retryable=true`、`correct=null`、`evaluated=false`，HTTP 状态为 503；外层超时为 504，沙箱执行异常或非法响应为 502。Dify 只在收到已完成评估的布尔型 `correct` 时写入 `records/mistakes`；服务不可用、超时、非法响应、缺少标准答案均不增加记录。无合法用例的编程提交走 `compile_check`，无论编译通过与否都不计分、不改掌握度；提供合法 `cases` 的编程/填空题才走真实 `grade_code` 评价。选择题在判题服务不可达时仍走本地 L1。
+**计分与异常边界**：Docker/镜像不可用返回结构化 `error_type=judge_unavailable`、`retryable=true`、`correct=null`、`evaluated=false`，HTTP 状态为 503；外层超时为 504，沙箱执行异常或非法响应为 502。Dify 只在收到已完成评估的布尔型 `correct` 时写入 `records/mistakes`；服务不可用、超时、非法响应、缺少标准答案均不增加记录。无合法用例的编程提交走 `compile_check`，无论编译通过与否都不计分、不改掌握度；提供合法 `cases` 的编程/填空题才走真实 `grade_code` 评价。选择题在判题服务不可达时仍走本地 L1。**编译失败统一兜底**：任意题型只要判题响应 `detail.compile_ok=false` 且无基础设施 `error_type`，工作流一律判为不计成绩、不写错题本，不再仅限输出预测题；这与判题服务侧"编译失败返回 `correct=null`、`evaluated=false`"保持一致，即使将来判题服务被替换也不会把编译失败误记为答错。回复保留 gcc 报错详情（`detail.compile_error`，截断 800 字符，前缀"编译器报错："），让学生看到具体哪一行出错；输出预测题另提示"题目代码未通过编译，请重新出题"。带 `error_type` 的超时/沙箱异常仍走各自的结构化提示，不会被误标为"编译没通过"。
+
+**Markdown 换行**：回答按 Markdown 渲染，段落内单个换行会被压成空格。因此 gcc 报错、以及判题回复中多行的"题目/你的答案/正确答案"（含学生代码、参考代码、选择题选项）一律用三个反引号代码块包裹，保留分行；单行内容（如选择题答案"B"）保持原样不套代码块。
 
 #### 二号位手写编程题题库契约
 
@@ -162,6 +164,19 @@ python core/grader_server.py
 - **一号位**：导入发布最新 DSL，验证 API `inputs` 每轮生效；若后续改为 Dify HTTP 节点直接读写前端状态服务，再配置网络/SSRF。
 - **五号位**：SQLite 必须挂载持久卷，移除或明确标记演示数据；容器重建后不得回到 5 条演示错题。隐藏输入不是密钥通道，不要传 API Key。
 
+### 结构化 API 模式（前端 api.py 直连契约）
+
+前端 `api.py` 用同一个 Dify 应用的 `/chat-messages`（blocking）+ `_extract_json(answer)` 服务出题/错题/判题，**解析的是 answer 文本里的 JSON，拿不到节点输出**。因此主编排支持「结构化 API 模式」：意图分类器对开头前缀【AI 出题】/【错题抽取】/【判题】/【学习报告】优先路由到对应分支，各分支输出节点检测到前缀时把 answer 输出为前端约定字段的 JSON（自然语言聊天仍输出人话，不受影响）。
+
+| 前端调用 | 触发前缀 | answer JSON 字段 |
+|---|---|---|
+| `generate_question(kid)` | 【AI 出题】 | `knowledge_id / type(choice\|output_predict) / stem / options / answer / explanation / difficulty / code(可选)`，单题对象；同时存入 `last_practice` 供判题上下文 |
+| `grade(qid, answer)` | 【判题】 | `score(0-100) / correct(bool) / error_type / mastery(number\|null) / feedback / analysis`；读 `last_practice[0]` 判分（choice 本地比对、output_predict 进 gcc 沙箱） |
+| `extract_mistake(text)` | 【错题抽取】 | `question / my_answer / correct_answer / reason / error_type / knowledge_id` |
+| `learning_report()` | 【学习报告】 | `type=learning_report / version=1 / reply / report`（见下节） |
+
+判题上下文：前端真实模式 `grade()` 不传正确答案、qid 为前端自造 id，故 Dify 必须靠同一会话里【AI 出题】存入的 `last_practice` 知道题目与正确答案；前端复用 `conversation_id`，链路成立。前端练习页自行把作答/错题写 SQLite，判题 JSON 的 `correct` 即其写库依据。已本地导入发布实测：【AI 出题】→【判题】→【错题抽取】均返回上述 JSON。
+
 ### 四号位 → 五号位学习报告响应契约（v1）
 
 学习报告分支成功执行时，最终 Answer 节点输出 `mastery_report.response_json`，因此 Dify 对话响应的完整 `answer` 是一个 JSON 文本。五号位在流式响应结束后对完整 `answer` 做一次 JSON 解析，取得 `reply` 和 `report`；`report` 已经是对象，不需要再次解析。其他意图的 `answer` 仍是普通文本。旧 `report_json` 仅保留为工作流内部兼容输出，不是五号位取数入口。
@@ -233,7 +248,7 @@ python core/grader_server.py
 
 空报告时，`total_attempts=0`、`correct_attempts=0`、`mastery=[]`、`weak_points=[]`、`mistake_distribution={}`、`goals=[]`，`trend` 的三个字段全部为 `null`。前端应校验 `type` 和 `version`；JSON 解析失败或工作流未成功执行时按服务异常处理，不要把其他意图的普通文本当成报告。五号位报告页直接复用上述字段，不另算一套掌握度；如需跨会话历史，必须另接持久化后端。
 **掌握度（§8.4）**：掌握度 = 近期作答加权正确率 × 100，权重 = 0.5^(距今天数/7)；新错题计一次错误作答；无记录 = "未评估"；低于 60 分列为薄弱点。未完成目标优先进入薄弱点排序，达到 `target_score` 后不再因该目标强制优先。算法只保留 DSL 节点内这一套实现，回归测试直接执行节点代码，避免独立副本与线上逻辑不一致。
-**异常兜底**：JSON 解析失败降级追问；目标知识点必须在 39 ID 白名单内，分数限 1–100、期限限 1–365 天；目标与报告中的截止日期固定按 UTC+8 显示，未评估目标的可读文案不重复堆叠状态。判题服务不可达时选择题走本地 L1，代码判题提示重试且记录零增长；沙箱超时、非法响应和编译错误都有友好提示，纯编译不提升掌握度。
+**异常兜底**：JSON 解析失败降级追问；目标知识点必须在 43 ID 白名单内，分数限 1–100、期限限 1–365 天；目标与报告中的截止日期固定按 UTC+8 显示，未评估目标的可读文案不重复堆叠状态。判题服务不可达时选择题走本地 L1，代码判题提示重试且记录零增长；沙箱超时、非法响应和编译错误都有友好提示，纯编译不提升掌握度。
 
 > 注意：在 Dify 里**重新发布**工作流会重置已有会话的会话变量（平台行为）。演示时请先发布再开始会话，中途不要重复发布。
 
