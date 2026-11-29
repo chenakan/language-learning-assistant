@@ -261,7 +261,7 @@ def fetch_history(limit: int = 20) -> list:
                     "knowledge_id": _guess_knowledge_id(
                         str(res.get("document_name") or ""), content),
                     "title": res.get("document_name") or "知识库片段",
-                    "snippet": content[:120],
+                    "snippet": _clean_snippet(content),
                 })
             a = humanize_answer(a, has_citations=bool(cites))
             msgs.append({
@@ -465,6 +465,41 @@ def _strip_images(s: str) -> str:
     return "".join(out)
 
 
+def _clean_snippet(s: str) -> str:
+    """清洗 RAG 片段：只留可读的解释正文。
+
+    原始片段长这样：
+        知识点名称：指针与数组的关系 - **知识点 ID**：pointer.array.relation
+        - **所属章节**：指针与内存 - **知识点解释**：数组名在多数表达式中...
+    清洗后：
+        数组名在多数表达式中会转换为指向首元素的指针，a[i] 等价于 *(a+i)...
+    """
+    if not s:
+        return ""
+    body = str(s)
+
+    # 1. 先去掉 Markdown 成对标记（**粗体** / `代码`），
+    #    只去成对标记，避免把 C 代码里的 * 和 & 删掉
+    body = re.sub(r"\*\*(.+?)\*\*", r"\1", body)
+    body = re.sub(r"`(.+?)`", r"\1", body)
+
+    # 2. 有「知识点解释」就只取它的正文，其余字段整段丢弃
+    m = re.search(r"知识点解释\s*[:：]\s*(.+)$", body, re.S)
+    if m:
+        body = m.group(1)
+
+    # 3. 清掉可能残留的字段标签、列表符号与引用符
+    body = re.sub(r"知识点\s*ID\s*[:：]\s*\S+", " ", body)
+    body = re.sub(r"所属章节\s*[:：]\s*\S+", " ", body)
+    body = re.sub(r"知识点名称\s*[:：]\s*", " ", body)
+    body = re.sub(r"^\s*>\s*", "", body)
+    body = re.sub(r"^#{1,6}\s*", "", body)
+    body = re.sub(r"(?:^|\s)[-•]\s*", " ", body)
+    body = re.sub(r"\s+", " ", body).strip(" -·")
+
+    return body[:80] + ("…" if len(body) > 80 else "")
+
+
 def _beautify_cite_line(s: str, has_citations: bool) -> str:
     """把正文末尾「引用：basic.loop, basic.variable_init」的原始 ID
     转成中文知识点名；若下方已渲染引用卡片，则整行移除避免重复。"""
@@ -535,7 +570,7 @@ def chat(question: str) -> dict:
         citations.append({
             "knowledge_id": _guess_knowledge_id(r.get("document_name", ""), content),
             "title": r.get("document_name") or "知识库片段",
-            "snippet": content[:120],
+            "snippet": _clean_snippet(content),
         })
 
     return {
