@@ -124,22 +124,23 @@ for m in st.session_state.msgs:
         else:
             st.markdown(m["content"])
         if m["role"] == "assistant":
+            parts = []
             for c in m.get("citations", []):
                 title = c.get("title") or c.get("knowledge_id", "")
                 snippet = c.get("snippet", "")
-                st.markdown(
+                parts.append(
                     f'<div class="cite">📎 <b>{title}</b>'
-                    f'<div class="cite-body">{snippet}</div></div>',
-                    unsafe_allow_html=True,
+                    f'<div class="cite-body">{snippet}</div></div>'
                 )
-            meta = (
+            parts.append(
+                '<div class="pill-row">'
                 f'<span class="pill info">引用 {len(m.get("citations", []))} 条</span>'
                 f'<span class="pill">耗时 {m.get("latency_ms", "-")} ms</span>'
                 f'<span class="pill info">{m.get("model", "-")}</span>'
+                '</div>'
             )
             st.markdown(
-                f'<div style="display:flex;flex-wrap:wrap;gap:8px;'
-                f'max-width:100%;margin-top:8px;padding-left:2px">{meta}</div>',
+                '<div class="answer-extras">' + "".join(parts) + '</div>',
                 unsafe_allow_html=True,
             )
             _render_followups(m.get("followups", []))
@@ -188,22 +189,23 @@ if question:
                 st.stop()
         st.markdown(data["answer"])
         _report_hint(data["answer"])
+        parts = []
         for c in data.get("citations", []):
             title = c.get("title") or c.get("knowledge_id", "")
             snippet = c.get("snippet", "")
-            st.markdown(
+            parts.append(
                 f'<div class="cite">📎 <b>{title}</b>'
-                f'<div class="cite-body">{snippet}</div></div>',
-                unsafe_allow_html=True,
+                f'<div class="cite-body">{snippet}</div></div>'
             )
-        meta = (
+        parts.append(
+            '<div class="pill-row">'
             f'<span class="pill info">引用 {len(data.get("citations", []))} 条</span>'
             f'<span class="pill">耗时 {data.get("latency_ms", "-")} ms</span>'
             f'<span class="pill info">{data.get("model", "-")}</span>'
+            '</div>'
         )
         st.markdown(
-            f'<div style="display:flex;flex-wrap:wrap;gap:8px;'
-            f'max-width:100%;margin-top:8px;padding-left:2px">{meta}</div>',
+            '<div class="answer-extras">' + "".join(parts) + '</div>',
             unsafe_allow_html=True,
         )
     st.session_state.msgs.append({
