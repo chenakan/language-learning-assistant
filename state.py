@@ -394,5 +394,8 @@ def judge(question: dict, user_answer: str):
     if qtype == "choice":
         ok = user_answer.strip().upper().startswith(ans.strip().upper())
     else:
-        ok = user_answer.strip().replace(" ", "") == ans.strip().replace(" ", "")
+        # 多行/多空格都归一后比对，避免格式差异误判
+        import re
+        _n = lambda x: re.sub(r"\s+", "", str(x))
+        ok = _n(user_answer) == _n(ans)
     return ok, 100 if ok else 0

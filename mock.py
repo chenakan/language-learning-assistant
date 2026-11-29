@@ -62,7 +62,7 @@ def is_valid_kid(kid: str) -> bool:
 
 # ---------- 种子题库（字段对齐方案 §6.4） ----------
 # type: choice（选择）/ output_predict（输出预测，带 code）
-QUESTIONS = [
+_FALLBACK_QUESTIONS = [
     {
         "id": "q_basic_001", "knowledge_id": "basics.variable.init", "type": "choice",
         "stem": "下列哪个是合法的 C 语言变量名？",
@@ -158,6 +158,57 @@ QUESTIONS = [
         "difficulty": 1,
     },
 ]
+
+# ---------- 题库（优先读 questions.json，缺失时用内置兜底） ----------
+# 团队题库 86 题放在 questions.json，前端只读这份；
+# 文件缺失或格式不对时回退到内置 12 题，保证页面永远能跑。
+_QUESTIONS_FILE = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "questions.json")
+
+
+def _load_questions() -> list:
+    """读 questions.json 并校验。
+
+    - 顶层可以是数组，也可以是 {"questions": [...]}
+    - 缺 id / knowledge_id 的条目跳过
+    - knowledge_id 归一化到标准 ID；不在白名单的条目跳过并计数
+    """
+    try:
+        with open(_QUESTIONS_FILE, encoding="utf-8") as f:
+            data = _json.load(f)
+    except FileNotFoundError:
+        return []
+    except Exception as exc:
+        print(f"[题库] questions.json 解析失败，改用内置题库：{exc}")
+        return []
+
+    if isinstance(data, dict):
+        data = data.get("questions") or []
+    if not isinstance(data, list):
+        return []
+
+    out, skipped = [], 0
+    for q in data:
+        if not isinstance(q, dict):
+            skipped += 1
+            continue
+        qid = str(q.get("id") or "").strip()
+        kid = normalize_kid(str(q.get("knowledge_id") or "").strip())
+        if not qid or kid not in KNOWLEDGE_POINTS:
+            skipped += 1
+            continue
+        item = dict(q)
+        item["id"] = qid
+        item["knowledge_id"] = kid
+        out.append(item)
+
+    if skipped:
+        print(f"[题库] questions.json 有 {skipped} 条被跳过（缺字段或知识点不在白名单）")
+    return out
+
+
+QUESTIONS = _load_questions() or _FALLBACK_QUESTIONS
+QUESTION_SOURCE = "questions.json" if QUESTIONS is not _FALLBACK_QUESTIONS else "内置"
+
 
 # ---------- 问答（对应 /api/chat，引用格式：引用：knowledge_id） ----------
 MOCK_CHAT_ANSWERS = [

@@ -687,12 +687,19 @@ def grade(qid: str, answer: str, correct_answer: str = None) -> dict:
     真实模式优先走 Dify 判题；返回不是可解析 JSON 时本地比对兜底
     （correct_answer 参数或种子题库），保证页面闭环不中断。
     """
+    def _norm_match(ans: str, ca: str) -> bool:
+        """choice 用字母前缀；output_predict 空白归一后比对。"""
+        a, c = str(ans).strip(), str(ca).strip()
+        if len(c) <= 2 and "\n" not in c:
+            return a.upper().startswith(c.upper())
+        return re.sub(r"\s+", "", a.upper()) == re.sub(r"\s+", "", c.upper())
+
     if USE_MOCK:
         time.sleep(0.3)
         if correct_answer is None:
             q = next((x for x in mock.QUESTIONS if x["id"] == qid), None)
             correct_answer = q["answer"] if q else ""
-        ok = str(answer).strip().upper().startswith(str(correct_answer).strip().upper())
+        ok = _norm_match(answer, correct_answer)
         return {
             "score": 100 if ok else 0,
             "correct": ok,
@@ -721,7 +728,7 @@ def grade(qid: str, answer: str, correct_answer: str = None) -> dict:
         if ca is None:
             q = next((x for x in mock.QUESTIONS if x["id"] == qid), None)
             ca = q["answer"] if q else ""
-        ok = str(answer).strip().upper().startswith(str(ca).strip().upper())
+        ok = _norm_match(answer, ca)
         return {
             "score": 100 if ok else 0,
             "correct": ok,
