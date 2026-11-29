@@ -1409,6 +1409,9 @@ services:
       - USE_MOCK=${USE_MOCK:-1}
     ports:
       - "${EXPOSE_STREAMLIT_PORT:-8501}:8501"
+    volumes:
+      # 前端本地库（按学号分库）与 conversation_id 落盘，重建容器不丢数据
+      - ./volumes/frontend-data:/app/frontend/data
     depends_on:
       api:
         condition: service_healthy
