@@ -145,6 +145,14 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   margin: 8px 0;
   color: {COLORS['muted']};
   font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}}
+.cite-body {{
+  margin-top: 2px;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.6;
 }}
 .tag {{
   display: inline-block;
@@ -160,6 +168,7 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   padding: 4px 12px; border-radius: 999px;
   font-size: 12px; font-weight: 600;
   background: rgba(16,185,129,0.12); color: #047857;
+  max-width: 100%; white-space: nowrap;
 }}
 .pill.warn {{ background: rgba(245,158,11,0.14); color: #B45309; }}
 .pill.info {{ background: rgba(37,99,235,0.12); color: #1D4ED8; }}
