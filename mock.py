@@ -4,57 +4,74 @@
 字段与 docs/interface-contract.md 及 判题引擎 Dify 编排（意图识别→工具分支）保持一致。
 """
 
-# ---------- 知识点体系（与编排层白名单完全一致） ----------
-CHAPTERS = {
-    "基础语法": ["basic.data_types", "basic.variables", "basic.operators", "basic.io", "basic.cast"],
-    "流程控制": ["flow.if_switch", "flow.loops", "flow.nested"],
-    "数组与字符串": ["array.basic", "array.out_of_bounds", "string.basic"],
-    "函数": ["func.basic", "func.params", "func.recursion"],
-    "指针与内存": ["pointer.basic", "pointer.array_relation", "pointer.dangling", "memory.malloc_free"],
-    "结构体与文件": ["struct.basic", "file.basic"],
-    "预处理与标准库": ["preproc.macro", "preproc.include", "stdlib.common"],
-}
+# ---------- 知识点体系（与团队标准 knowledge_ids.json 对齐，唯一数据源） ----------
+# 数据来自团队维护的 knowledge_ids_standardized.md，落地为 knowledge_ids.json。
+# 前端只读这份 JSON，不再手写一套，避免两边不一致。
 
-KNOWLEDGE_POINTS = {
-    "basic.data_types": {"name": "数据类型与常量", "chapter": "基础语法"},
-    "basic.variables": {"name": "变量与赋值", "chapter": "基础语法"},
-    "basic.operators": {"name": "运算符与表达式", "chapter": "基础语法"},
-    "basic.io": {"name": "printf 与 scanf", "chapter": "基础语法"},
-    "basic.cast": {"name": "类型转换与溢出", "chapter": "基础语法"},
-    "flow.if_switch": {"name": "if 与 switch", "chapter": "流程控制"},
-    "flow.loops": {"name": "三种循环", "chapter": "流程控制"},
-    "flow.nested": {"name": "循环嵌套与 break/continue", "chapter": "流程控制"},
-    "array.basic": {"name": "一维/二维数组", "chapter": "数组与字符串"},
-    "array.out_of_bounds": {"name": "数组越界访问", "chapter": "数组与字符串"},
-    "string.basic": {"name": "字符数组与字符串", "chapter": "数组与字符串"},
-    "func.basic": {"name": "函数定义与声明", "chapter": "函数"},
-    "func.params": {"name": "参数传值与传址", "chapter": "函数"},
-    "func.recursion": {"name": "递归", "chapter": "函数"},
-    "pointer.basic": {"name": "指针与地址", "chapter": "指针与内存"},
-    "pointer.array_relation": {"name": "指针与数组的关系", "chapter": "指针与内存"},
-    "pointer.dangling": {"name": "野指针与悬垂指针", "chapter": "指针与内存"},
-    "memory.malloc_free": {"name": "malloc/free 动态内存", "chapter": "指针与内存"},
-    "struct.basic": {"name": "结构体基础", "chapter": "结构体与文件"},
-    "file.basic": {"name": "文件读写", "chapter": "结构体与文件"},
-    "preproc.macro": {"name": "宏定义与副作用", "chapter": "预处理与标准库"},
-    "preproc.include": {"name": "#include 头文件", "chapter": "预处理与标准库"},
-    "stdlib.common": {"name": "常用标准库函数", "chapter": "预处理与标准库"},
-}
+import json as _json
+import os as _os
+
+_KB_FILE = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "knowledge_ids.json")
+with open(_KB_FILE, encoding="utf-8") as _f:
+    _KB = _json.load(_f)
+
+CHAPTERS = {}
+for _item in _KB:
+    CHAPTERS.setdefault(_item["chapter"], []).append(_item["id"])
+
+KNOWLEDGE_POINTS = {_item["id"]: {"name": _item["name"], "chapter": _item["chapter"]} for _item in _KB}
 
 KNOWLEDGE_IDS = list(KNOWLEDGE_POINTS.keys())
+
+# 旧 ID（v9 之前前端自拟）→ 团队标准 ID，用于兼容历史数据与缓存
+LEGACY_ID_MAP = {
+    "basic.data_types": "basics.data.type",
+    "basic.variables": "basics.variable.init",
+    "basic.operators": "basics.operator.precedence",
+    "basic.io": "basics.format.io",
+    "basic.cast": "basics.type.conversion",
+    "flow.if_switch": "control.if.else",
+    "flow.loops": "control.for.boundary",
+    "flow.nested": "control.nested.loop",
+    "array.out_of_bounds": "array.out.of.bounds",
+    "string.basic": "string.termination",
+    "func.basic": "func.declaration",
+    "func.params": "func.pass.by.value",
+    "pointer.array_relation": "pointer.array.relation",
+    "memory.malloc_free": "memory.malloc.free",
+    "struct.basic": "struct.array",
+    "file.basic": "file.open.mode",
+    "preproc.macro": "preprocess.macro",
+    "preproc.include": "preprocessor.header.guard",
+    "stdlib.common": "stdlib.formatted.io",
+}
+
+
+def normalize_kid(kid: str) -> str:
+    """把旧 ID 映射到标准 ID；已是标准 ID 或无法识别时原样返回。"""
+    if not kid:
+        return ""
+    kid = str(kid).strip()
+    if kid in KNOWLEDGE_POINTS:
+        return kid
+    return LEGACY_ID_MAP.get(kid, kid)
+
+
+def is_valid_kid(kid: str) -> bool:
+    return normalize_kid(kid) in KNOWLEDGE_POINTS
 
 # ---------- 种子题库（字段对齐方案 §6.4） ----------
 # type: choice（选择）/ output_predict（输出预测，带 code）
 QUESTIONS = [
     {
-        "id": "q_basic_001", "knowledge_id": "basic.variables", "type": "choice",
+        "id": "q_basic_001", "knowledge_id": "basics.variable.init", "type": "choice",
         "stem": "下列哪个是合法的 C 语言变量名？",
         "options": ["_count", "2ndPlace", "my-var", "float"], "answer": "A",
         "explanation": "变量名只能由字母、数字、下划线组成，且不能以数字开头，不能用关键字。float 是关键字。",
         "difficulty": 1,
     },
     {
-        "id": "q_basic_002", "knowledge_id": "basic.io", "type": "choice",
+        "id": "q_basic_002", "knowledge_id": "basics.format.io", "type": "choice",
         "stem": "scanf(\"%d\", a); 忘记写 & 会发生什么？",
         "options": ["把输入写到地址 a 处，未定义行为", "编译直接报错", "自动等价于 &a", "什么也不发生"],
         "answer": "A",
@@ -62,7 +79,7 @@ QUESTIONS = [
         "difficulty": 2,
     },
     {
-        "id": "q_flow_001", "knowledge_id": "flow.if_switch", "type": "choice",
+        "id": "q_flow_001", "knowledge_id": "control.if.else", "type": "choice",
         "stem": "if (a = 2) { ... } 这个判断的结果是？",
         "options": ["恒为真（赋值后 a=2 非 0）", "恒为假", "比较 a 是否等于 2", "编译错误"],
         "answer": "A",
@@ -70,7 +87,7 @@ QUESTIONS = [
         "difficulty": 1,
     },
     {
-        "id": "q_array_001", "knowledge_id": "array.out_of_bounds", "type": "choice",
+        "id": "q_array_001", "knowledge_id": "array.out.of.bounds", "type": "choice",
         "stem": "int a[5]; 下列哪个访问越界？",
         "options": ["a[0]", "a[4]", "a[5]", "a[1]"], "answer": "C",
         "explanation": "长度 5 的数组合法下标是 0~4，a[5] 越界。C 不做边界检查，越界是未定义行为。",
@@ -85,7 +102,7 @@ QUESTIONS = [
         "difficulty": 2,
     },
     {
-        "id": "q_string_001", "knowledge_id": "string.basic", "type": "output_predict",
+        "id": "q_string_001", "knowledge_id": "string.termination", "type": "output_predict",
         "stem": "这段代码输出什么？",
         "code": "char s[] = \"hi\";\nprintf(\"%zu %zu\\n\", sizeof(s), strlen(s));",
         "options": [], "answer": "3 2",
@@ -93,7 +110,7 @@ QUESTIONS = [
         "difficulty": 2,
     },
     {
-        "id": "q_func_001", "knowledge_id": "func.params", "type": "choice",
+        "id": "q_func_001", "knowledge_id": "func.pass.by.value", "type": "choice",
         "stem": "函数参数传值时，在函数内修改形参，实参会变吗？",
         "options": ["不会，形参是实参的副本", "会跟着变", "取决于返回值", "编译器决定"],
         "answer": "A",
@@ -109,7 +126,7 @@ QUESTIONS = [
         "difficulty": 1,
     },
     {
-        "id": "q_pointer_002", "knowledge_id": "pointer.array_relation", "type": "output_predict",
+        "id": "q_pointer_002", "knowledge_id": "pointer.array.relation", "type": "output_predict",
         "stem": "这段代码输出什么？",
         "code": "int a[3] = {10, 20, 30};\nint *p = a;\nprintf(\"%d %d\\n\", *p + 1, *(p + 1));",
         "options": [], "answer": "11 20",
@@ -117,7 +134,7 @@ QUESTIONS = [
         "difficulty": 2,
     },
     {
-        "id": "q_mem_001", "knowledge_id": "memory.malloc_free", "type": "choice",
+        "id": "q_mem_001", "knowledge_id": "memory.malloc.free", "type": "choice",
         "stem": "malloc 申请的内存用完不 free，会导致？",
         "options": ["内存泄漏", "编译错误", "程序立即崩溃", "自动回收"],
         "answer": "A",
@@ -125,7 +142,7 @@ QUESTIONS = [
         "difficulty": 1,
     },
     {
-        "id": "q_preproc_001", "knowledge_id": "preproc.macro", "type": "output_predict",
+        "id": "q_preproc_001", "knowledge_id": "preprocess.macro", "type": "output_predict",
         "stem": "这段代码输出什么？",
         "code": "#define SQ(x) x*x\nprintf(\"%d\\n\", SQ(1+2));",
         "options": [], "answer": "5",
@@ -133,7 +150,7 @@ QUESTIONS = [
         "difficulty": 3,
     },
     {
-        "id": "q_struct_001", "knowledge_id": "struct.basic", "type": "choice",
+        "id": "q_struct_001", "knowledge_id": "struct.array", "type": "choice",
         "stem": "结构体指针 p 访问成员 name 的正确写法是？",
         "options": ["p->name", "p.name", "p::name", "*p.name"],
         "answer": "A",
@@ -167,7 +184,7 @@ MOCK_CHAT_ANSWERS = [
         "citations": [
             {"knowledge_id": "pointer.basic", "title": "指针与地址",
              "snippet": "指针变量存放的是地址；数组名在表达式中退化为首元素地址……"},
-            {"knowledge_id": "pointer.array_relation", "title": "指针与数组的关系",
+            {"knowledge_id": "pointer.array.relation", "title": "指针与数组的关系",
              "snippet": "p+i 等价于 &a[i]，*(p+i) 等价于 a[i]……"},
         ],
     },
@@ -188,7 +205,7 @@ MOCK_CHAT_ANSWERS = [
             "引用：basic.io"
         ),
         "citations": [
-            {"knowledge_id": "basic.io", "title": "printf 与 scanf",
+            {"knowledge_id": "basics.format.io", "title": "printf 与 scanf",
              "snippet": "scanf 的参数必须是地址（指针），普通变量需用 & 取地址……"},
         ],
     },
@@ -212,7 +229,7 @@ MOCK_CHAT_ANSWERS = [
             "引用：memory.malloc_free, pointer.dangling"
         ),
         "citations": [
-            {"knowledge_id": "memory.malloc_free", "title": "malloc/free 动态内存",
+            {"knowledge_id": "memory.malloc.free", "title": "malloc/free 动态内存",
              "snippet": "堆内存生命周期由程序员管理，申请与释放必须配对……"},
             {"knowledge_id": "pointer.dangling", "title": "野指针与悬垂指针",
              "snippet": "free 后指针仍保留旧地址，继续解引用是未定义行为……"},
@@ -236,7 +253,7 @@ MOCK_CHAT_ANSWERS = [
             "引用：array.out_of_bounds"
         ),
         "citations": [
-            {"knowledge_id": "array.out_of_bounds", "title": "数组越界访问",
+            {"knowledge_id": "array.out.of.bounds", "title": "数组越界访问",
              "snippet": "C 不做边界检查，越界访问属于未定义行为……"},
         ],
     },
@@ -268,21 +285,21 @@ MOCK_MISTAKE_CASES = [
         "keywords": ["越界", "a[5]", "下标"],
         "result": {
             "reason": "把最大下标当成了元素个数，循环条件写成 i<=n（审题不清）",
-            "knowledge_id": "array.out_of_bounds",
+            "knowledge_id": "array.out.of.bounds",
         },
     },
     {
         "keywords": ["scanf", "&"],
         "result": {
             "reason": "scanf 第二个参数漏写取地址符 &，把变量值当地址写入（记忆偏差）",
-            "knowledge_id": "basic.io",
+            "knowledge_id": "basics.format.io",
         },
     },
     {
         "keywords": ["==", "赋值", "判断"],
         "result": {
             "reason": "把比较运算 == 写成了赋值 =，条件恒为真（概念混淆）",
-            "knowledge_id": "flow.if_switch",
+            "knowledge_id": "control.if.else",
         },
     },
     {
@@ -296,7 +313,7 @@ MOCK_MISTAKE_CASES = [
         "keywords": ["malloc", "泄漏", "free"],
         "result": {
             "reason": "malloc 申请的内存没有 free，造成泄漏（方法选择错误）",
-            "knowledge_id": "memory.malloc_free",
+            "knowledge_id": "memory.malloc.free",
         },
     },
     {
@@ -310,7 +327,7 @@ MOCK_MISTAKE_CASES = [
         "keywords": ["宏", "#define"],
         "result": {
             "reason": "带参宏没加括号，文本替换后运算优先级出错（概念混淆）",
-            "knowledge_id": "preproc.macro",
+            "knowledge_id": "preprocess.macro",
         },
     },
 ]
@@ -330,40 +347,40 @@ MOCK_GEN_QUESTIONS = {
         "explanation": "p 存的是 x 的地址，*p 解引用得到 x 的值 10。",
         "difficulty": 1,
     },
-    "array.out_of_bounds": {
-        "knowledge_id": "array.out_of_bounds", "type": "choice",
+    "array.out.of.bounds": {
+        "knowledge_id": "array.out.of.bounds", "type": "choice",
         "stem": "int a[10]; 循环从 0 到 10 依次写 a[i]，会发生什么？",
         "options": ["a[10] 越界写入，未定义行为", "编译报错", "自动扩容", "没问题"],
         "answer": "A",
         "explanation": "合法下标 0~9，a[10] 越界。C 不检查边界，越界写可能破坏相邻内存。",
         "difficulty": 1,
     },
-    "memory.malloc_free": {
-        "knowledge_id": "memory.malloc_free", "type": "output_predict",
+    "memory.malloc.free": {
+        "knowledge_id": "memory.malloc.free", "type": "output_predict",
         "stem": "这段代码输出什么？",
         "code": "int *p = malloc(sizeof(int));\n*p = 7;\nprintf(\"%d\\n\", *p);\nfree(p);",
         "options": [], "answer": "7",
         "explanation": "malloc 申请 4 字节，*p 写入 7，打印 7，最后 free 释放。一次配对，无泄漏。",
         "difficulty": 2,
     },
-    "basic.io": {
-        "knowledge_id": "basic.io", "type": "choice",
+    "basics.format.io": {
+        "knowledge_id": "basics.format.io", "type": "choice",
         "stem": "要读入一个 double，正确的 scanf 调用是？",
         "options": ["scanf(\"%lf\", &d);", "scanf(\"%f\", &d);", "scanf(\"%lf\", d);", "scanf(\"%d\", &d);"],
         "answer": "A",
         "explanation": "double 用 %lf 且必须传地址 &d；%f 是 float，%d 是 int。",
         "difficulty": 2,
     },
-    "flow.if_switch": {
-        "knowledge_id": "flow.if_switch", "type": "choice",
+    "control.if.else": {
+        "knowledge_id": "control.if.else", "type": "choice",
         "stem": "if (x = 0) printf(\"A\"); else printf(\"B\"); 输出？",
         "options": ["B", "A", "AB", "编译错误"],
         "answer": "A",
         "explanation": "x=0 是赋值，表达式值为 0（假），走 else 输出 B。想判断相等要写 x == 0。",
         "difficulty": 2,
     },
-    "string.basic": {
-        "knowledge_id": "string.basic", "type": "output_predict",
+    "string.termination": {
+        "knowledge_id": "string.termination", "type": "output_predict",
         "stem": "这段代码输出什么？",
         "code": "char s[10] = \"abc\";\nprintf(\"%zu\\n\", strlen(s));",
         "options": [], "answer": "3",
@@ -384,31 +401,31 @@ MOCK_GEN_DEFAULT = {
 # ---------- 演示数据（画像：指针/内存弱、基础语法强） ----------
 DEMO_MISTAKES = [
     {"question": "int a[5]; 打印 a[5] 的值", "my_answer": "0", "correct_answer": "越界，未定义行为",
-     "reason": "把最大下标当成元素个数（审题不清）", "knowledge_id": "array.out_of_bounds", "error_type": "审题不清", "created_at": "11-20"},
+     "reason": "把最大下标当成元素个数（审题不清）", "knowledge_id": "array.out.of.bounds", "error_type": "审题不清", "created_at": "11-20"},
     {"question": "free(p) 之后又用了 *p", "my_answer": "继续用旧值", "correct_answer": "悬垂指针，未定义行为",
      "reason": "free 后指针仍指向旧地址（概念混淆）", "knowledge_id": "pointer.dangling", "error_type": "概念混淆", "created_at": "11-19"},
     {"question": "循环里 malloc 没有释放", "my_answer": "没管", "correct_answer": "每次泄漏 4 字节",
-     "reason": "malloc/free 没有配对（方法选择错误）", "knowledge_id": "memory.malloc_free", "error_type": "方法选择错误", "created_at": "11-18"},
+     "reason": "malloc/free 没有配对（方法选择错误）", "knowledge_id": "memory.malloc.free", "error_type": "方法选择错误", "created_at": "11-18"},
     {"question": "scanf(\"%d\", x) 少写了 &", "my_answer": "能编译", "correct_answer": "未定义行为，可能崩溃",
-     "reason": "scanf 需要地址，漏写取地址符（记忆偏差）", "knowledge_id": "basic.io", "error_type": "记忆偏差", "created_at": "11-17"},
+     "reason": "scanf 需要地址，漏写取地址符（记忆偏差）", "knowledge_id": "basics.format.io", "error_type": "记忆偏差", "created_at": "11-17"},
     {"question": "if (a = 2) 判断写成赋值", "my_answer": "以为是比较", "correct_answer": "恒为真",
-     "reason": "= 与 == 混淆（概念混淆）", "knowledge_id": "flow.if_switch", "error_type": "概念混淆", "created_at": "11-16"},
+     "reason": "= 与 == 混淆（概念混淆）", "knowledge_id": "control.if.else", "error_type": "概念混淆", "created_at": "11-16"},
 ]
 
 DEMO_PRACTICE_RECORDS = [
-    {"question_id": "q_basic_001", "knowledge_id": "basic.variables", "is_correct": True, "answered_at": "11-15"},
-    {"question_id": "q_basic_002", "knowledge_id": "basic.io", "is_correct": False, "answered_at": "11-15"},
-    {"question_id": "q_basic_002", "knowledge_id": "basic.io", "is_correct": True, "answered_at": "11-17"},
-    {"question_id": "q_flow_001", "knowledge_id": "flow.if_switch", "is_correct": True, "answered_at": "11-16"},
-    {"question_id": "q_array_001", "knowledge_id": "array.out_of_bounds", "is_correct": True, "answered_at": "11-17"},
+    {"question_id": "q_basic_001", "knowledge_id": "basics.variable.init", "is_correct": True, "answered_at": "11-15"},
+    {"question_id": "q_basic_002", "knowledge_id": "basics.format.io", "is_correct": False, "answered_at": "11-15"},
+    {"question_id": "q_basic_002", "knowledge_id": "basics.format.io", "is_correct": True, "answered_at": "11-17"},
+    {"question_id": "q_flow_001", "knowledge_id": "control.if.else", "is_correct": True, "answered_at": "11-16"},
+    {"question_id": "q_array_001", "knowledge_id": "array.out.of.bounds", "is_correct": True, "answered_at": "11-17"},
     {"question_id": "q_array_002", "knowledge_id": "array.basic", "is_correct": True, "answered_at": "11-18"},
-    {"question_id": "q_string_001", "knowledge_id": "string.basic", "is_correct": False, "answered_at": "11-18"},
-    {"question_id": "q_func_001", "knowledge_id": "func.params", "is_correct": True, "answered_at": "11-19"},
+    {"question_id": "q_string_001", "knowledge_id": "string.termination", "is_correct": False, "answered_at": "11-18"},
+    {"question_id": "q_func_001", "knowledge_id": "func.pass.by.value", "is_correct": True, "answered_at": "11-19"},
     {"question_id": "q_pointer_001", "knowledge_id": "pointer.basic", "is_correct": False, "answered_at": "11-19"},
     {"question_id": "q_pointer_001", "knowledge_id": "pointer.basic", "is_correct": False, "answered_at": "11-20"},
-    {"question_id": "q_pointer_002", "knowledge_id": "pointer.array_relation", "is_correct": False, "answered_at": "11-20"},
-    {"question_id": "q_mem_001", "knowledge_id": "memory.malloc_free", "is_correct": False, "answered_at": "11-20"},
-    {"question_id": "q_struct_001", "knowledge_id": "struct.basic", "is_correct": True, "answered_at": "11-20"},
+    {"question_id": "q_pointer_002", "knowledge_id": "pointer.array.relation", "is_correct": False, "answered_at": "11-20"},
+    {"question_id": "q_mem_001", "knowledge_id": "memory.malloc.free", "is_correct": False, "answered_at": "11-20"},
+    {"question_id": "q_struct_001", "knowledge_id": "struct.array", "is_correct": True, "answered_at": "11-20"},
 ]
 
 DEMO_TREND = [
@@ -429,7 +446,7 @@ DEMO_GOALS = [
         "created_ts": 1795305600,
     },
     {
-        "knowledge_id": "memory.malloc_free",
+        "knowledge_id": "memory.malloc.free",
         "target_score": 75,
         "deadline_ts": 1795824000,
         "created_ts": 1795305600,
@@ -451,15 +468,15 @@ def error_type_of(reason: str) -> str:
 # ---------- 学习建议（报告页 AI 建议的演示模板） ----------
 SUGGESTIONS = {
     "pointer.basic": "先重看「指针与地址」卡片，把 & 和 * 各写 5 个小例子，再练 3 道选择题",
-    "pointer.array_relation": "重点练 *(p+i) 与 a[i] 的等价转换，做 5 道输出预测题",
+    "pointer.array.relation": "重点练 *(p+i) 与 a[i] 的等价转换，做 5 道输出预测题",
     "pointer.dangling": "记住口诀「free 后置 NULL」，把悬垂指针的 3 种典型代码各读一遍",
-    "memory.malloc_free": "把 malloc→判空→使用→free→置 NULL 五步写成模板，默写 2 遍",
-    "array.out_of_bounds": "循环边界默念「0 到 n-1」，把 i<=n 改成 i<n 的题重做 3 道",
-    "basic.io": "整理 scanf 格式符表（%d/%f/%lf/%s），每个写一个正确示例",
-    "flow.if_switch": "把 = 与 == 的混淆题集中重做 5 道，养成写完条件回读一遍的习惯",
-    "string.basic": "对比记忆 sizeof 与 strlen：一个算容量含 '\\0'，一个数长度不含",
+    "memory.malloc.free": "把 malloc→判空→使用→free→置 NULL 五步写成模板，默写 2 遍",
+    "array.out.of.bounds": "循环边界默念「0 到 n-1」，把 i<=n 改成 i<n 的题重做 3 道",
+    "basics.format.io": "整理 scanf 格式符表（%d/%f/%lf/%s），每个写一个正确示例",
+    "control.if.else": "把 = 与 == 的混淆题集中重做 5 道，养成写完条件回读一遍的习惯",
+    "string.termination": "对比记忆 sizeof 与 strlen：一个算容量含 '\\0'，一个数长度不含",
     "func.recursion": "先画递归调用树再写代码，从阶乘、斐波那契两个经典题入手",
-    "preproc.macro": "记住「宏是文本替换」，带参宏必须加括号 ((x)*(x))，做 3 道展开题",
+    "preprocess.macro": "记住「宏是文本替换」，带参宏必须加括号 ((x)*(x))，做 3 道展开题",
 }
 
 SUGGESTION_DEFAULT = "先看对应知识点卡片，再做 5 道针对性练习，错题及时归因入库"

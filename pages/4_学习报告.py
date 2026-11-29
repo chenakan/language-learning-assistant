@@ -286,9 +286,9 @@ with gc:
         unsafe_allow_html=True,
     )
 
-# ---------- 23 知识点热力图 ----------
+# ---------- 43 知识点热力图 ----------
 st.divider()
-section_title("知识点掌握度热力图", "23 个知识点 · 绿 ≥70 / 黄 50–69 / 红 <50 / 灰未评估")
+section_title("知识点掌握度热力图", "43 个知识点 · 绿 ≥70 / 黄 50–69 / 红 <50 / 灰未评估")
 # 从 report.mastery 填充掌握度
 mastery_map = {m["knowledge_id"]: m["score"] for m in report.get("mastery", [])}
 cell_values = {

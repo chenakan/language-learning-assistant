@@ -25,7 +25,97 @@ import streamlit as st
 
 import mock
 
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "xiaoyi.db")
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+DB_PATH = os.path.join(DATA_DIR, "xiaoyi.db")   # 默认学生库（兼容旧代码）
+
+# ---------- 多学生隔离 ----------
+# 每个学号一个独立 SQLite 文件：data/xiaoyi_<学号>.db
+# 不填学号时用默认库 data/xiaoyi.db（演示画像）
+_student_id = ""
+_db_file = "xiaoyi.db"
+_META_FILE = "meta.db"
+
+
+def _safe_name(sid: str) -> str:
+    """学号转文件名：只保留字母数字下划线短横，避免路径注入。"""
+    keep = "".join(ch for ch in (sid or "") if ch.isalnum() or ch in "-_")
+    return keep[:32] or "default"
+
+
+def _path() -> str:
+    return os.path.join(DATA_DIR, _db_file)
+
+
+def _meta_conn():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    conn = sqlite3.connect(os.path.join(DATA_DIR, _META_FILE))
+    conn.execute("CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)")
+    return conn
+
+
+def current_student() -> str:
+    """当前学号（空串表示默认演示账号）。"""
+    return _student_id
+
+
+def set_student(sid: str) -> None:
+    """切换学生：换一个库文件，实现按人隔离。"""
+    global _student_id, _db_file
+    sid = (sid or "").strip()
+    if sid == _student_id:
+        return
+    _student_id = sid
+    _db_file = "xiaoyi.db" if not sid else f"xiaoyi_{_safe_name(sid)}.db"
+    try:
+        conn = _meta_conn()
+        conn.execute("INSERT INTO kv(k,v) VALUES('student_id',?) "
+                     "ON CONFLICT(k) DO UPDATE SET v=excluded.v", (sid,))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
+def _restore_student() -> None:
+    """启动时从 meta.db 恢复上次使用的学号（关掉浏览器再打开还在）。"""
+    global _student_id, _db_file
+    try:
+        conn = _meta_conn()
+        row = conn.execute("SELECT v FROM kv WHERE k='student_id'").fetchone()
+        conn.close()
+        sid = (row[0] if row else "") or ""
+    except Exception:
+        sid = ""
+    _student_id = sid
+    _db_file = "xiaoyi.db" if not sid else f"xiaoyi_{_safe_name(sid)}.db"
+
+
+def kv_get(key: str, default=None):
+    """通用 kv 读取（存在当前学生的库里）。"""
+    try:
+        with _db() as c:
+            row = c.execute("SELECT v FROM kv WHERE k=?", (key,)).fetchone()
+        return row["v"] if row else default
+    except Exception:
+        return default
+
+
+def kv_set(key: str, value) -> None:
+    """通用 kv 写入（存在当前学生的库里）。"""
+    try:
+        with _db() as c:
+            c.execute("INSERT INTO kv(k,v) VALUES(?,?) "
+                      "ON CONFLICT(k) DO UPDATE SET v=excluded.v", (key, str(value)))
+    except Exception:
+        pass
+
+
+def kv_del(key: str) -> None:
+    try:
+        with _db() as c:
+            c.execute("DELETE FROM kv WHERE k=?", (key,))
+    except Exception:
+        pass
 
 # 每隔 5 条历史记录，权重减半（时间指数衰减的演示实现）
 DECAY = 0.5
@@ -34,8 +124,8 @@ HALF_LIFE = 5
 
 @contextmanager
 def _db():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    os.makedirs(DATA_DIR, exist_ok=True)
+    conn = sqlite3.connect(_path())
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -53,7 +143,8 @@ def _today() -> str:
 
 
 def init() -> None:
-    """每个页面开头调用一次：建表，空库则灌入演示数据。"""
+    """每个页面开头调用一次：恢复学号、建表，默认库空则灌入演示数据。"""
+    _restore_student()
     with _db() as c:
         c.executescript(
             """
@@ -80,7 +171,8 @@ def init() -> None:
             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
             """
         )
-        if c.execute("SELECT COUNT(*) FROM mistakes").fetchone()[0] == 0:
+        demo = _db_file == "xiaoyi.db"   # 指定学号时用干净库，避免串演示数据
+        if demo and c.execute("SELECT COUNT(*) FROM mistakes").fetchone()[0] == 0:
             for m in mock.DEMO_MISTAKES:
                 c.execute(
                     "INSERT INTO mistakes(question,my_answer,correct_answer,reason,"
@@ -88,7 +180,7 @@ def init() -> None:
                     (m["question"], m["my_answer"], m["correct_answer"], m["reason"],
                      m["knowledge_id"], m.get("error_type", "待分析"), m["created_at"]),
                 )
-        if c.execute("SELECT COUNT(*) FROM practice").fetchone()[0] == 0:
+        if demo and c.execute("SELECT COUNT(*) FROM practice").fetchone()[0] == 0:
             for r in mock.DEMO_PRACTICE_RECORDS:
                 c.execute(
                     "INSERT INTO practice(question_id,knowledge_id,is_correct,answered_at)"
@@ -96,11 +188,11 @@ def init() -> None:
                     (r["question_id"], r["knowledge_id"], int(r["is_correct"]),
                      r["answered_at"]),
                 )
-        if c.execute("SELECT COUNT(*) FROM mastery_log").fetchone()[0] == 0:
+        if demo and c.execute("SELECT COUNT(*) FROM mastery_log").fetchone()[0] == 0:
             for t in mock.DEMO_TREND:
                 c.execute("INSERT INTO mastery_log(ts,overall) VALUES(?,?)",
                           (t["日期"], t["总体掌握度"]))
-        if c.execute("SELECT COUNT(*) FROM goals").fetchone()[0] == 0:
+        if demo and c.execute("SELECT COUNT(*) FROM goals").fetchone()[0] == 0:
             for g in mock.DEMO_GOALS:
                 c.execute(
                     "INSERT INTO goals(knowledge_id,target_score,deadline_ts,created_ts)"

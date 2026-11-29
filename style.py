@@ -462,6 +462,42 @@ def sidebar_brand() -> None:
         '</div></div>',
         unsafe_allow_html=True,
     )
+    student_selector()
+
+
+def _on_student_change() -> None:
+    """学号变更：切库 + 丢掉当前 Dify 会话（换人就是另一个学生的数据）。"""
+    import state
+    state.set_student(st.session_state.get("student_input", ""))
+    st.session_state.pop("dify_conversation_id", None)
+
+
+def student_selector() -> None:
+    """侧边栏学号输入。数据按学号隔离，关掉浏览器再打开还能找回。"""
+    import state
+    with st.sidebar:
+        cur = state.current_student()
+        if "student_input" not in st.session_state:
+            st.session_state["student_input"] = cur
+        st.text_input(
+            "学号 / 昵称",
+            key="student_input",
+            on_change=_on_student_change,
+            placeholder="例如 2021001",
+            help="同一学号在本机数据互通；换学号就是另一个学生的数据。",
+        )
+        if cur:
+            st.markdown(
+                f'<div class="hint" style="margin:-6px 0 8px">'
+                f'当前学生：<b>{cur}</b></div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                '<div class="hint" style="margin:-6px 0 8px">'
+                '未填学号 → 使用默认演示账号</div>',
+                unsafe_allow_html=True,
+            )
 
 
 def page_header(title: str, subtitle: str = "") -> None:
@@ -644,7 +680,7 @@ def heat_cell_style(value):
 
 
 def knowledge_heatmap(chapter_mastery_map, cell_values) -> None:
-    """23 知识点掌握度热力图（HTML 网格）。
+    """43 知识点掌握度热力图（HTML 网格）。
     chapter_mastery_map: {章节: 掌握度或None}（行头）
     cell_values: {章节: [(知识点名, 掌握度或None, kid)]}（格子）
     """
