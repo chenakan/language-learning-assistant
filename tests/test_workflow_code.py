@@ -818,6 +818,37 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertEqual(prep["correct_answer"], "D")
         self.assertEqual(prep["l1_correct"], "true")
 
+    def test_api_grade_marker_choice_seed(self):
+        # 五号位前端标记格式（keep_session=False，last_practice 为空）
+        tail = "\n请判分并只输出一个 JSON 对象，字段：score（0-100）/ correct（true 或 false）。"
+        for answer, expect in (("C. 3", "true"), ("B. 2", "false")):
+            with self.subTest(answer=answer):
+                query = ("【判题】题目编号：Q1\n【题型】choice\n【标准答案】C\n"
+                         f"【学生作答】{answer}" + tail)
+                prep = node_main("grade_prep")("{}", "[]", query)
+                self.assertEqual(prep["ptype"], "choice")
+                self.assertEqual(prep["matched"], "true")
+                self.assertEqual(prep["l1_correct"], expect)
+                self.assertEqual(json.loads(prep["body"])["answer"], "C")
+
+    def test_api_grade_marker_output_predict_preserves_code(self):
+        code = '#include <stdio.h>\nint main(){\n  int a=12,b=5;\n  printf("%d\\n",a/b);\n  return 0;\n}'
+        query = ("【判题】题目编号：Q2\n【题型】output_predict\n【题目代码】\n" + code +
+                 "\n【标准答案】2\n【学生作答】2\n请判分并只输出一个 JSON 对象。")
+        prep = node_main("grade_prep")("{}", "[]", query)
+        self.assertEqual(prep["ptype"], "output_predict")
+        self.assertEqual(prep["matched"], "true")
+        body = json.loads(prep["body"])
+        self.assertEqual(body["expected"], "2")
+        self.assertEqual(body["code"], code.strip())
+
+    def test_api_grade_marker_optional_knowledge_id(self):
+        query = ("【判题】题目编号：Q2\n【知识点】basics.integer.division\n"
+                 "【题型】choice\n【标准答案】C\n【学生作答】C\n请判分。")
+        prep = node_main("grade_prep")("{}", "[]", query)
+        self.assertEqual(prep["knowledge_id"], "basics.integer.division")
+        self.assertEqual(prep["l1_correct"], "true")
+
 
 if __name__ == "__main__":
     unittest.main()

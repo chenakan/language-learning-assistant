@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（51 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题内联题目解析（方案A）、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（54 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题内联题目解析（方案A：JSON+五号位标记格式）、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -181,7 +181,9 @@ python core/grader_server.py
 
 #### 判题内联题目契约（方案A · 五号位前端实现）
 
-判题准备节点（`grade_prep`）API 分支将查询里第一个可解析、且 `type∈{choice,output_predict}` 并含 `student_answer` 字段的 JSON 对象当作内联题目；命中则用它判分，不再依赖 `last_practice`。建议前端把整条查询写成 `【判题】` + `json.dumps(payload)`（payload 为题目对象 + `student_answer`），例如：
+判题准备节点（`grade_prep`）API 分支按三级顺序取题：① 内联 JSON 题目（`type∈{choice,output_predict}` 且含 `student_answer`）；② 五号位前端标记格式（`【题型】/【题目代码】/【标准答案】/【学生作答】`，可选 `【知识点】`）；③ 回退「自由文本 + `last_practice`」。命中①或②即不依赖 `last_practice`（前端 `keep_session=False` 独立会话下 `last_practice` 恒为空，故种子题必须走①或②）。
+
+**格式一（内联 JSON，推荐）**：整条查询写成 `【判题】` + `json.dumps(payload)`（payload 为题目对象 + `student_answer`），例如：
 
 ```python
 payload = {
@@ -198,7 +200,22 @@ prompt = "【判题】" + json.dumps(payload, ensure_ascii=False)
 - `output_predict`：`code` 为**完整可运行、自包含、无 scanf/stdin 输入**的 C 代码（沙箱用空输入运行），`answer` 为实跑核对过的预期输出，`student_answer` 为学生预测输出（按空白分词比对）；`options=[]`。
 - `knowledge_id` 必须在 43 ID 白名单内，否则不计成绩。
 - 内联 JSON 经 `json.dumps` 序列化，代码中的换行/花括号被正确转义，节点解析后原样还原，无需前端额外处理换行。
-- 兼容性：查询不含合法内联题目 JSON 时，自动回退原有「自由文本 + `last_practice`」路径，AI 题链路不受影响。
+- 兼容性：查询不含合法内联题目 JSON 时，先尝试五号位标记格式，再回退原有「自由文本 + `last_practice`」路径，AI 题链路不受影响。
+
+**格式二（五号位标记格式，PR#39 现用，已兼容）**：与五号位 `api.grade()` 现有提示词一致，无需前端改动：
+
+```text
+【判题】题目编号：{qid}
+【知识点】{kid}            ← 可选，缺省则 Dify 侧不更新掌握度（前端自行写 SQLite）
+【题型】choice|output_predict
+【题目代码】
+{code}                    ← 仅 output_predict，完整自包含无 scanf 的 C 代码
+【标准答案】{correct_answer}
+【学生作答】{student_answer}
+请判分并只输出一个 JSON 对象，字段：…
+```
+
+解析规则：`【题型】` 定题型；`【题目代码】…\n【标准答案】` 取代码；`【标准答案】…\n【学生作答】` 取标准答案；`【学生作答】…\n请判分` 取学生作答（支持多行输出）。choice 取首字母比对；output_predict 代码进 gcc 沙箱空输入实跑、按空白分词比对。
 
 **22 道编程题转填输出（与2号位确认）**：转换后 `type=output_predict`、`code` 必须自包含无 scanf（原 `scanf` 输入改硬编码值）、`answer` 为参考代码实跑输出、`options=[]`、原 `ref_code` 作为展示给学生的 `code`。转换版 JSON 需提交进仓库（当前 `data/question_reviewed_86.json` 仍为 64 choice + 22 programming）。
 
@@ -282,5 +299,5 @@ prompt = "【判题】" + json.dumps(payload, ensure_ascii=False)
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
 python tests/test_grader.py -v        # 19 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 51 项 DSL 代码节点测试（无需 Docker）
+python tests/test_workflow_code.py -v # 54 项 DSL 代码节点测试（无需 Docker）
 ```
