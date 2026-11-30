@@ -117,11 +117,6 @@ def kv_del(key: str) -> None:
     except Exception:
         pass
 
-# 每隔 5 条历史记录，权重减半（时间指数衰减的演示实现）
-DECAY = 0.5
-HALF_LIFE = 5
-
-
 @contextmanager
 def _db():
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -262,7 +257,15 @@ def chapter_of(knowledge_id: str) -> str:
 # ---------- 写入 ----------
 
 def add_mistake(question: str, my_answer: str, correct_answer: str,
-                reason: str, knowledge_id: str, error_type: str = None) -> None:
+                reason: str, knowledge_id: str, error_type: str = None,
+                count_as_wrong: bool = True) -> None:
+    """录入错题。
+
+    count_as_wrong=True（默认）：同时补一条错误作答记录，掌握度随之变化
+    ——手动录错题时用这个，界面提示"已计入掌握度"才对得上。
+    count_as_wrong=False：调用方已经记过作答（如练习页判错自动回流），
+    避免一次判错扣两回。
+    """
     if error_type is None:
         error_type = mock.error_type_of(reason)
     with _db() as c:
@@ -272,6 +275,8 @@ def add_mistake(question: str, my_answer: str, correct_answer: str,
             (question, my_answer, correct_answer, reason, knowledge_id,
              error_type, _now()),
         )
+    if count_as_wrong:
+        add_practice(f"manual_{knowledge_id}_{_now()}", knowledge_id, False)
 
 
 def add_practice(question_id: str, knowledge_id: str, is_correct: bool) -> None:
@@ -322,22 +327,20 @@ def set_streak(v: int) -> None:
 # ---------- 掌握度 ----------
 
 def mastery(knowledge_id: str):
-    """单知识点掌握度（0-100），无记录返回 None（未评估）。"""
+    """单知识点掌握度 = 答对次数 ÷ 总作答次数 × 100，无记录返回 None（未评估）。
+
+    简单比例，不做时间衰减：先错后对与先对后错结果相同，
+    避免旧记录被赋予更大权重导致方向反转。
+    """
     with _db() as c:
         rows = c.execute(
-            "SELECT is_correct FROM practice WHERE knowledge_id=? ORDER BY id ASC",
+            "SELECT is_correct FROM practice WHERE knowledge_id=?",
             (knowledge_id,),
         ).fetchall()
     if not rows:
         return None
-    # 越新权重越大：最新一条权重 1，往前每 HALF_LIFE 条衰减一半
-    weights, correct = [], 0.0
-    for i, r in enumerate(rows):
-        w = DECAY ** (i / HALF_LIFE)
-        weights.append(w)
-        if r["is_correct"]:
-            correct += w
-    return round(correct / sum(weights) * 100)
+    correct = sum(1 for r in rows if r["is_correct"])
+    return round(correct / len(rows) * 100)
 
 
 def overall_mastery():

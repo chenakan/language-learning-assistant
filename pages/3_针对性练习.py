@@ -163,6 +163,7 @@ if "cur_q" in st.session_state and st.session_state.cur_q:
             state.set_streak(state.get_streak() + 1 if ok else 0)
             if not ok:
                 state.add_mistake(
+                    count_as_wrong=False,  # 上面已 add_practice 记过一次
                     question=q["stem"][:60],
                     my_answer=str(submit_answer)[:40],
                     correct_answer=str(q.get("answer", ""))[:40],

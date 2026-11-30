@@ -75,11 +75,42 @@ def _state_inputs() -> dict:
     try:
         return {
             "mistakes_json": json.dumps(state.mistakes()[-50:], ensure_ascii=False),
-            "records_json": json.dumps(state.records()[-100:], ensure_ascii=False),
+            "records_json": json.dumps(
+                [_record_for_flow(r) for r in state.records()[-100:]],
+                ensure_ascii=False,
+            ),
             "learning_goals_json": json.dumps(state.goals(), ensure_ascii=False),
         }
     except Exception:
         return {}
+
+
+def _record_for_flow(r: dict) -> dict:
+    """作答记录字段对齐工作流：is_correct→correct(0/1)，answered_at→ts(时间戳)。
+
+    本地库用 is_correct / answered_at，工作流读 correct / ts，
+    不转换会出现"2 次作答、0 次答对"这类错位。
+    """
+    return {
+        "question_id": r.get("question_id"),
+        "knowledge_id": r.get("knowledge_id"),
+        "correct": 1 if r.get("is_correct") else 0,
+        "ts": _ts_of(r.get("answered_at")),
+    }
+
+
+def _ts_of(s) -> int:
+    """answered_at 转时间戳。兼容 "%Y-%m-%d %H:%M" 与旧的 "%m-%d %H:%M"。"""
+    s = str(s or "").strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%m-%d %H:%M"):
+        try:
+            dt = datetime.strptime(s, fmt)
+            if fmt == "%m-%d %H:%M":
+                dt = dt.replace(year=datetime.now().year)
+            return int(dt.timestamp())
+        except ValueError:
+            continue
+    return 0
 
 
 def _dify_chat(message: str, inputs: dict = None, conversation_id: str = None,
