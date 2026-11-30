@@ -54,7 +54,9 @@ for i, (kid, score) in enumerate(weak):
 st.divider()
 
 # ---------- 出题 ----------
-section_title("开始练习")
+_q_total = len(mock.QUESTIONS)
+_q_kids = len({q["knowledge_id"] for q in mock.QUESTIONS})
+section_title("开始练习", f"种子题库 {_q_total} 道 · 覆盖 {_q_kids} 个知识点")
 c1, c2 = st.columns([2, 1])
 with c1:
     default_kid = from_mistake or (weak[0][0] if weak else mock.KNOWLEDGE_IDS[0])
@@ -89,7 +91,13 @@ def _new_question():
         import random
         pool = [q for q in mock.QUESTIONS if q["knowledge_id"] == kid]
         if not pool:
-            pool = mock.QUESTIONS
+            # 不回退到别的知识点，否则题目和选的知识点对不上
+            st.warning(
+                f"「{mock.KNOWLEDGE_POINTS[kid]['name']}」暂无种子题，"
+                f"可以切换到「AI 出题」，或换个知识点。"
+            )
+            st.session_state.cur_q = None
+            return
         # 避免连续出同一道种子题
         prev = (st.session_state.get("cur_q") or {}).get("id")
         candidates = [q for q in pool if q["id"] != prev] or pool
@@ -126,7 +134,13 @@ if "cur_q" in st.session_state and st.session_state.cur_q:
         )
         submit_answer = f"{chr(65 + user_answer)}. {opts[user_answer]}"
     else:
-        user_answer = st.text_input("输入你预测的输出", key="practice_output")
+        _multi = "\n" in str(q.get("answer", ""))
+        user_answer = st.text_area(
+            "输入你预测的输出",
+            key="practice_output",
+            height=130 if _multi else 68,
+            placeholder=("多行输出，一行一个，回车换行" if _multi else "输入你预测的输出"),
+        )
         submit_answer = user_answer
 
     answered = st.session_state.get("answered", False)
@@ -138,9 +152,10 @@ if "cur_q" in st.session_state and st.session_state.cur_q:
             # 判题：演示模式本地判 + api.grade 拿点评；真实模式走后端
             if api.USE_MOCK:
                 ok, score = state.judge(q, submit_answer)
-                result = api.grade(qid, submit_answer, correct_answer=q.get("answer"))
+                result = api.grade(qid, submit_answer, question=q)
             else:
-                result = api.grade(qid, submit_answer)
+                # 题目信息内联进判题请求，判题服务不依赖 last_practice
+                result = api.grade(qid, submit_answer, question=q)
                 ok, score = result.get("correct", False), result.get("score", 0)
 
             # 闭环：记录作答 + 掌握度更新 + 连击；做错自动回流错题本

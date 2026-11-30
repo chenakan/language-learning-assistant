@@ -681,25 +681,28 @@ def generate_question(knowledge_id: str) -> dict:
 
 # ---------- 判题 ----------
 
-def grade(qid: str, answer: str, correct_answer: str = None) -> dict:
+def grade(qid: str, answer: str, correct_answer: str = None, question: dict = None) -> dict:
     """判题。出参：score / correct / error_type / mastery / feedback / analysis
 
-    真实模式优先走 Dify 判题；返回不是可解析 JSON 时本地比对兜底
-    （correct_answer 参数或种子题库），保证页面闭环不中断。
+    question（可选）：种子题库的题目对象，含 type / code / answer。
+    真实模式把题型、代码、标准答案内联进判题请求，判题服务不依赖
+    last_practice 会话上下文。返回不是可解析 JSON 时本地比对兜底。
     """
-    def _norm_match(ans: str, ca: str) -> bool:
-        """choice 用字母前缀；output_predict 空白归一后比对。"""
+    if question is None:
+        question = next((x for x in mock.QUESTIONS if x["id"] == qid), None) or {}
+    if correct_answer is None:
+        correct_answer = question.get("answer", "")
+
+    def _norm_match(ans: str, ca: str, qtype: str = "choice") -> bool:
+        """与判题服务同口径：choice 比对字母；output_predict 按空白分词。"""
         a, c = str(ans).strip(), str(ca).strip()
-        if len(c) <= 2 and "\n" not in c:
+        if qtype != "output_predict":
             return a.upper().startswith(c.upper())
-        return re.sub(r"\s+", "", a.upper()) == re.sub(r"\s+", "", c.upper())
+        return a.split() == c.split()
 
     if USE_MOCK:
         time.sleep(0.3)
-        if correct_answer is None:
-            q = next((x for x in mock.QUESTIONS if x["id"] == qid), None)
-            correct_answer = q["answer"] if q else ""
-        ok = _norm_match(answer, correct_answer)
+        ok = _norm_match(answer, correct_answer, question.get("type", "choice"))
         return {
             "score": 100 if ok else 0,
             "correct": ok,
@@ -709,26 +712,27 @@ def grade(qid: str, answer: str, correct_answer: str = None) -> dict:
             "analysis": "",
         }
 
-    # 真实 Dify 调用
-    prompt = (
-        f"【判题】题目编号：{qid}；学生作答：{answer}。"
+    # 真实 Dify 调用：题目信息内联，判题服务不依赖会话上下文。
+    # choice 内联标准答案本地比对字母；output_predict 内联完整代码，
+    # 判题服务空输入实跑后按空白分词比对（不要在回复中回显标准答案）。
+    qtype = question.get("type", "choice")
+    prompt = f"【判题】题目编号：{qid}\n【题型】{qtype}"
+    if qtype == "output_predict" and question.get("code"):
+        prompt += f"\n【题目代码】\n{question['code']}"
+    prompt += (
+        f"\n【标准答案】{correct_answer}\n【学生作答】{answer}\n"
         "请判分并只输出一个 JSON 对象，字段："
         "score（0-100）/ correct（true 或 false）/ "
         "error_type（无/概念混淆/审题不清/计算失误/方法选择错误/记忆偏差）/ "
-        "feedback（一句话点评）/ analysis（解析）。"
+        "feedback（一句话点评）/ analysis（解析）。标准答案不要出现在回复中。"
     )
-    if correct_answer is not None:
-        prompt += f" 该题正确答案：{correct_answer}。"
     resp = _dify_chat(prompt, conversation_id="", keep_session=False)
     payload = _extract_json(resp.get("answer", ""))
 
     if payload is None:
         # 兜底：本地比对，闭环不中断
-        ca = correct_answer
-        if ca is None:
-            q = next((x for x in mock.QUESTIONS if x["id"] == qid), None)
-            ca = q["answer"] if q else ""
-        ok = _norm_match(answer, ca)
+        ca = correct_answer or ""
+        ok = _norm_match(answer, ca, qtype)
         return {
             "score": 100 if ok else 0,
             "correct": ok,

@@ -394,8 +394,7 @@ def judge(question: dict, user_answer: str):
     if qtype == "choice":
         ok = user_answer.strip().upper().startswith(ans.strip().upper())
     else:
-        # 多行/多空格都归一后比对，避免格式差异误判
-        import re
-        _n = lambda x: re.sub(r"\s+", "", str(x))
-        ok = _n(user_answer) == _n(ans)
+        # 按空白分词比对（与判题服务口径一致）：
+        # "3 1" 不等于 "31"，"10" 不等于 "1"；换行与空格统一当分隔符
+        ok = str(user_answer).split() == str(ans).split()
     return ok, 100 if ok else 0
