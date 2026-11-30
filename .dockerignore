@@ -8,6 +8,8 @@
 !style.py
 !requirements-frontend.txt
 !knowledge_ids.json
+!data
+!data/question_reviewed_86.json
 !Dockerfile.frontend
 !pages
 !pages/**

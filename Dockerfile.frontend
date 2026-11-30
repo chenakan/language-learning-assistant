@@ -17,6 +17,10 @@ COPY requirements-frontend.txt ./
 RUN /usr/local/bin/python3 -m pip install -r requirements-frontend.txt
 
 COPY . .
+
+# 题库复制到根目录并采用前端约定的文件名：
+# /app/frontend/data 被数据卷挂载，放里面会被遮住；名字必须是 questions.json
+COPY data/question_reviewed_86.json /app/frontend/questions.json
 # dify 用户的 home 目录可能不存在，Streamlit 写配置时会报 Permission denied
 RUN mkdir -p /home/dify && chown -R dify:dify /home/dify /app/frontend
 
