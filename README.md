@@ -59,6 +59,29 @@
 - 内存 8GB 以上（Dify 会同时跑 16 个容器）、磁盘 10GB 可用
 - 无需本地安装 Python / Node，全部在容器内
 
+**一键启动（可选，推荐）**
+
+克隆仓库后，在仓库根目录执行：
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+```bash
+# macOS / Linux
+bash start.sh
+```
+
+脚本做的事就是下面第一步里的两条命令：构建判题沙箱镜像、启动全部服务，然后打印服务状态。
+想先看它要做什么、不实际执行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1 -DryRun
+```
+
+如果脚本执行不顺利，按下面的手动步骤走一遍，更容易定位是哪一步出错。
+
 **第一步：启动 Dify 底座**
 
 ```bash
