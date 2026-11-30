@@ -13,7 +13,8 @@
     "answer": "C",
     "explanation": "float用于表示浮点数；int、unsigned int和char属于整数类型。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_001"
   },
   {
     "knowledge_id": "basics.data.type",
@@ -29,7 +30,8 @@
     "answer": "B",
     "explanation": "8个值位可表示2的8次方种值，从0到255。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_002"
   },
   {
     "knowledge_id": "basics.variable.init",
@@ -45,7 +47,8 @@
     "answer": "B",
     "explanation": "标识符不能以数字开头；float和do是关键字，不能用作变量名。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_003"
   },
   {
     "knowledge_id": "basics.variable.init",
@@ -59,7 +62,8 @@
     "answer": "B",
     "explanation": "普通自动局部变量不会自动清零；应先赋值再读取，不能依赖其未初始化值。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_004"
   },
   {
     "knowledge_id": "basics.operator.precedence",
@@ -75,7 +79,8 @@
     "answer": "B",
     "explanation": "先乘法再加法，14>10为真；0==0为真，逻辑与得到1。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_005"
   },
   {
     "knowledge_id": "basics.operator.precedence",
@@ -91,7 +96,8 @@
     "answer": "A",
     "explanation": "除法得6，乘法得10，取模得1，因此6+10-1=15。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_006"
   },
   {
     "knowledge_id": "basics.integer.division",
@@ -107,33 +113,20 @@
     "answer": "C",
     "explanation": "整数除法得到3，余数为1，两者相加为4。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_007"
   },
   {
     "knowledge_id": "basics.integer.division",
-    "type": "programming",
-    "stem": "输入非负整数a和正整数b（0<=a<=10000，1<=b<=100），输出整数商和余数，以一个空格分隔并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int a,b; a=7; b=2;\n    printf(\"%d %d\\n\",a/b,a%b);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "分别用/和%计算商与余数，除数必须非零。",
+    "answer": "3 1\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：分别用/和%计算商与余数，除数必须非零。",
     "difficulty": 1,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int a,b; scanf(\"%d%d\",&a,&b);\n    printf(\"%d %d\\n\",a/b,a%b);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "7 2\n",
-        "expected": "3 1\n"
-      },
-      {
-        "input": "0 3\n",
-        "expected": "0 0\n"
-      },
-      {
-        "input": "10000 100\n",
-        "expected": "100 0\n"
-      }
-    ]
+    "id": "q_008"
   },
   {
     "knowledge_id": "basics.type.conversion",
@@ -149,7 +142,8 @@
     "answer": "B",
     "explanation": "先将5转换为double，再执行浮点除法。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_009"
   },
   {
     "knowledge_id": "basics.type.conversion",
@@ -165,7 +159,8 @@
     "answer": "C",
     "explanation": "可表示范围内的浮点数转整数会丢弃小数部分，即向零截断。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_010"
   },
   {
     "knowledge_id": "basics.format.io",
@@ -181,25 +176,20 @@
     "answer": "A",
     "explanation": "%f输出double，.2要求保留两位小数。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_011"
   },
   {
     "knowledge_id": "basics.format.io",
-    "type": "programming",
-    "stem": "无需输入。输出三行：第一行和第三行各26个星号，第二行为Hello World!（Hello与World之间一个空格）。每行末尾换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    printf(\"**************************\\nHello World!\\n**************************\\n\");\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "printf不会自动换行，要显式使用\\n；注意星号数量、空格与大小写。",
+    "answer": "**************************\nHello World!\n**************************\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：printf不会自动换行，要显式使用\\n；注意星号数量、空格与大小写。",
     "difficulty": 1,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    printf(\"**************************\\nHello World!\\n**************************\\n\");\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "",
-        "expected": "**************************\nHello World!\n**************************\n"
-      }
-    ]
+    "id": "q_012"
   },
   {
     "knowledge_id": "control.if.else",
@@ -215,7 +205,8 @@
     "answer": "C",
     "explanation": "else与最近的尚未匹配的if(b)配对；b为0，执行x=2。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_013"
   },
   {
     "knowledge_id": "control.if.else",
@@ -229,7 +220,8 @@
     "answer": "B",
     "explanation": "缩进不决定C语言语句归属；要让多条语句共同受条件控制，应使用花括号组成复合语句。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_014"
   },
   {
     "knowledge_id": "control.switch.break",
@@ -245,85 +237,44 @@
     "answer": "C",
     "explanation": "case标签不会自动结束分支，需用break等控制语句退出。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_015"
   },
   {
     "knowledge_id": "control.switch.break",
-    "type": "programming",
-    "stem": "输入整数n（1<=n<=3）。用switch实现：从case n开始累加该case及后续case的数字，直到case 3后退出。输出累加值并换行。例如n=2时输出5。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int n,s=0; n=2;\n    switch(n) { case 1: s+=1; /* fall through */\n    case 2: s+=2; /* fall through */\n    case 3: s+=3; break; }\n    printf(\"%d\\n\",s);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "依靠switch穿透，从匹配的标签继续累加，在末尾break。",
+    "answer": "5\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：依靠switch穿透，从匹配的标签继续累加，在末尾break。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int n,s=0; scanf(\"%d\",&n);\n    switch(n) { case 1: s+=1; /* fall through */\n    case 2: s+=2; /* fall through */\n    case 3: s+=3; break; }\n    printf(\"%d\\n\",s);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1\n",
-        "expected": "6\n"
-      },
-      {
-        "input": "2\n",
-        "expected": "5\n"
-      },
-      {
-        "input": "3\n",
-        "expected": "3\n"
-      }
-    ]
+    "id": "q_016"
   },
   {
     "knowledge_id": "control.for.boundary",
-    "type": "programming",
-    "stem": "输入n（0<=n<=100），使用for循环统计 for(i=0;i<n;i++) 的循环体执行次数，输出次数和循环结束时i的值，空格分隔并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int n,i,count=0; n=6;\n    for(i=0;i<n;i++) count++;\n    printf(\"%d %d\\n\",count,i);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "边界i<n使循环执行n次，结束时i为n。",
+    "answer": "6 6\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：边界i<n使循环执行n次，结束时i为n。",
     "difficulty": 1,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int n,i,count=0; scanf(\"%d\",&n);\n    for(i=0;i<n;i++) count++;\n    printf(\"%d %d\\n\",count,i);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "0\n",
-        "expected": "0 0\n"
-      },
-      {
-        "input": "1\n",
-        "expected": "1 1\n"
-      },
-      {
-        "input": "6\n",
-        "expected": "6 6\n"
-      }
-    ]
+    "id": "q_017"
   },
   {
     "knowledge_id": "control.for.boundary",
-    "type": "programming",
-    "stem": "输入n（0<=n<=100），使用for循环计算从1到n所有整数的和。n为0时输出0。输出结果并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int n,s=0; n=5;\n    for(int i=1;i<=n;i++) s+=i;\n    printf(\"%d\\n\",s);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "循环边界要包含n，累加器初始为0。",
+    "answer": "15\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：循环边界要包含n，累加器初始为0。",
     "difficulty": 1,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int n,s=0; scanf(\"%d\",&n);\n    for(int i=1;i<=n;i++) s+=i;\n    printf(\"%d\\n\",s);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "0\n",
-        "expected": "0\n"
-      },
-      {
-        "input": "5\n",
-        "expected": "15\n"
-      },
-      {
-        "input": "100\n",
-        "expected": "5050\n"
-      }
-    ]
+    "id": "q_018"
   },
   {
     "knowledge_id": "control.while.do",
@@ -337,37 +288,20 @@
     "answer": "A",
     "explanation": "do-while语句末尾需要分号，不要与普通while语句的形式混淆。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_019"
   },
   {
     "knowledge_id": "control.while.do",
-    "type": "programming",
-    "stem": "输入非负整数n（0<=n<=1000000000），使用do-while计算它的十进制位数。规定0为1位。输出位数并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    long n; int count=0; n=1200;\n    do { count++; n/=10; } while(n!=0);\n    printf(\"%d\\n\",count);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "do-while至少执行一次，因此正确处理0。",
+    "answer": "4\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：do-while至少执行一次，因此正确处理0。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    long n; int count=0; scanf(\"%ld\",&n);\n    do { count++; n/=10; } while(n!=0);\n    printf(\"%d\\n\",count);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "0\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "7\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "1200\n",
-        "expected": "4\n"
-      },
-      {
-        "input": "1000000000\n",
-        "expected": "10\n"
-      }
-    ]
+    "id": "q_020"
   },
   {
     "knowledge_id": "control.break.continue",
@@ -383,89 +317,44 @@
     "answer": "D",
     "explanation": "continue跳过本轮剩余语句，for循环随后执行迭代表达式。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_021"
   },
   {
     "knowledge_id": "control.break.continue",
-    "type": "programming",
-    "stem": "输入n（1<=n<=100），使用循环和continue求1到n中所有不被3整除的整数之和，输出并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int n,s=0; n=10;\n    for(int i=1;i<=n;i++) { if(i%3==0) continue; s+=i; }\n    printf(\"%d\\n\",s);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "遇到3的倍数跳过累加，其余整数加入总和。",
+    "answer": "37\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：遇到3的倍数跳过累加，其余整数加入总和。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int n,s=0; scanf(\"%d\",&n);\n    for(int i=1;i<=n;i++) { if(i%3==0) continue; s+=i; }\n    printf(\"%d\\n\",s);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "3\n",
-        "expected": "3\n"
-      },
-      {
-        "input": "6\n",
-        "expected": "12\n"
-      },
-      {
-        "input": "10\n",
-        "expected": "37\n"
-      }
-    ]
+    "id": "q_022"
   },
   {
     "knowledge_id": "control.nested.loop",
-    "type": "programming",
-    "stem": "输入r和c（1<=r,c<=8），使用双层循环输出r行星号，每行恰有c个星号，无空格，各行换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int r,c; r=2; c=3;\n    for(int i=0;i<r;i++) { for(int j=0;j<c;j++) putchar('*'); putchar('\\n'); }\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "外层控制行数，内层控制每行字符数。",
+    "answer": "***\n***\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：外层控制行数，内层控制每行字符数。",
     "difficulty": 1,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int r,c; scanf(\"%d%d\",&r,&c);\n    for(int i=0;i<r;i++) { for(int j=0;j<c;j++) putchar('*'); putchar('\\n'); }\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1 1\n",
-        "expected": "*\n"
-      },
-      {
-        "input": "2 3\n",
-        "expected": "***\n***\n"
-      },
-      {
-        "input": "3 2\n",
-        "expected": "**\n**\n**\n"
-      }
-    ]
+    "id": "q_023"
   },
   {
     "knowledge_id": "control.nested.loop",
-    "type": "programming",
-    "stem": "输入n（1<=n<=9），使用双层循环输出数字三角形。第i行依次输出1到i，数字间一个空格，行末无空格并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int n; n=3;\n    for(int i=1;i<=n;i++) { for(int j=1;j<=i;j++) printf(\"%s%d\",j==1?\"\":\" \",j); putchar('\\n'); }\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "内层循环上界随行号变化，输出前缀分隔符避免行尾空格。",
+    "answer": "1\n1 2\n1 2 3\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：内层循环上界随行号变化，输出前缀分隔符避免行尾空格。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int n; scanf(\"%d\",&n);\n    for(int i=1;i<=n;i++) { for(int j=1;j<=i;j++) printf(\"%s%d\",j==1?\"\":\" \",j); putchar('\\n'); }\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "3\n",
-        "expected": "1\n1 2\n1 2 3\n"
-      },
-      {
-        "input": "4\n",
-        "expected": "1\n1 2\n1 2 3\n1 2 3 4\n"
-      }
-    ]
+    "id": "q_024"
   },
   {
     "knowledge_id": "array.basic",
@@ -481,7 +370,8 @@
     "answer": "C",
     "explanation": "五个元素的下标依次为0、1、2、3、4。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_025"
   },
   {
     "knowledge_id": "array.basic",
@@ -495,7 +385,8 @@
     "answer": "A",
     "explanation": "数组部分初始化时，未明确列出的元素初始化为0。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_026"
   },
   {
     "knowledge_id": "array.out.of.bounds",
@@ -511,7 +402,8 @@
     "answer": "B",
     "explanation": "下标5越界；C不保证检查边界或立即崩溃。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_027"
   },
   {
     "knowledge_id": "array.out.of.bounds",
@@ -527,7 +419,8 @@
     "answer": "C",
     "explanation": "合法下标为0到7，条件i<8既不遗漏也不越界。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_028"
   },
   {
     "knowledge_id": "string.termination",
@@ -543,33 +436,20 @@
     "answer": "C",
     "explanation": "三个可见字符加一个空字符终止符，共四个元素。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_029"
   },
   {
     "knowledge_id": "string.termination",
-    "type": "programming",
-    "stem": "输入一个长度1到20、仅含英文字母的单词，保存到 char s[21]。输出字符串长度及sizeof(s)，用空格分隔并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char s[21]=\"cat\";\n    printf(\"%zu %zu\\n\",strlen(s),sizeof(s));\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "strlen统计终止符之前的字符；sizeof(s)是整个数组的字节数，固定为21。",
+    "answer": "3 21\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：strlen统计终止符之前的字符；sizeof(s)是整个数组的字节数，固定为21。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n#include <string.h>\n\n\nint main(void) {\n    char s[21]; if(scanf(\"%20s\",s)!=1) return 1;\n    printf(\"%zu %zu\\n\",strlen(s),sizeof(s));\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "cat\n",
-        "expected": "3 21\n"
-      },
-      {
-        "input": "A\n",
-        "expected": "1 21\n"
-      },
-      {
-        "input": "abcdefghijklmnopqrst\n",
-        "expected": "20 21\n"
-      }
-    ]
+    "id": "q_030"
   },
   {
     "knowledge_id": "array.parameter.decay",
@@ -585,7 +465,8 @@
     "answer": "B",
     "explanation": "函数参数声明中的一维数组形式被调整为指针。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_031"
   },
   {
     "knowledge_id": "array.parameter.decay",
@@ -601,7 +482,8 @@
     "answer": "C",
     "explanation": "sizeof(a)得到指针大小，不能还原数组元素个数；长度应显式传入。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_032"
   },
   {
     "knowledge_id": "string.copy.compare",
@@ -617,37 +499,20 @@
     "answer": "B",
     "explanation": "strcmp(s1,s2)==0比较字符串内容。s1==s2比较地址，会漏掉地址不同但内容相同的字符串；长度相同也不能保证内容相同。strcpy用于复制，不用于比较。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_033"
   },
   {
     "knowledge_id": "string.copy.compare",
-    "type": "programming",
-    "stem": "输入两个仅含小写英文字母、长度1到20的单词。使用strcmp按字典序比较，依次输出LESS、EQUAL或GREATER之一并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char a[21]=\"apple\",b[21]=\"banana\";\n    int r=strcmp(a,b); puts(r<0?\"LESS\":r>0?\"GREATER\":\"EQUAL\");\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "只比较strcmp结果与0的大小，不能假定返回值必为-1或1。",
+    "answer": "LESS\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：只比较strcmp结果与0的大小，不能假定返回值必为-1或1。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n#include <string.h>\n\n\nint main(void) {\n    char a[21],b[21]; scanf(\"%20s%20s\",a,b);\n    int r=strcmp(a,b); puts(r<0?\"LESS\":r>0?\"GREATER\":\"EQUAL\");\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "apple banana\n",
-        "expected": "LESS\n"
-      },
-      {
-        "input": "cat cat\n",
-        "expected": "EQUAL\n"
-      },
-      {
-        "input": "zoo ant\n",
-        "expected": "GREATER\n"
-      },
-      {
-        "input": "a aa\n",
-        "expected": "LESS\n"
-      }
-    ]
+    "id": "q_034"
   },
   {
     "knowledge_id": "func.declaration",
@@ -663,7 +528,8 @@
     "answer": "A",
     "explanation": "A提供参数类型和返回类型，以分号结束且没有函数体。D是函数定义，也为后续调用提供原型，但不符合本题仅声明的要求。B缺少返回类型，C不符合函数声明语法。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_035"
   },
   {
     "knowledge_id": "func.declaration",
@@ -679,7 +545,8 @@
     "answer": "B",
     "explanation": "定义包含函数实现；单独原型提供调用所需的类型信息。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_036"
   },
   {
     "knowledge_id": "func.pass.by.value",
@@ -695,33 +562,20 @@
     "answer": "C",
     "explanation": "x是实参值的副本，给x赋值不直接修改a。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_037"
   },
   {
     "knowledge_id": "func.pass.by.value",
-    "type": "programming",
-    "stem": "输入两个整数a、b（-1000到1000）。编写 swap(int *a,int *b) 交换调用者的两个变量，输出交换后的值，空格分隔并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nvoid swap(int *a,int *b) { int t=*a; *a=*b; *b=t; }\n\nint main(void) {\n    int a,b; a=2; b=9; swap(&a,&b); printf(\"%d %d\\n\",a,b);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "传入地址，在函数内通过解引用修改原变量；仅交换普通形参不能达到目的。",
+    "answer": "9 2\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：传入地址，在函数内通过解引用修改原变量；仅交换普通形参不能达到目的。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nvoid swap(int *a,int *b) { int t=*a; *a=*b; *b=t; }\n\nint main(void) {\n    int a,b; scanf(\"%d%d\",&a,&b); swap(&a,&b); printf(\"%d %d\\n\",a,b);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "2 9\n",
-        "expected": "9 2\n"
-      },
-      {
-        "input": "-5 8\n",
-        "expected": "8 -5\n"
-      },
-      {
-        "input": "4 4\n",
-        "expected": "4 4\n"
-      }
-    ]
+    "id": "q_038"
   },
   {
     "knowledge_id": "func.return",
@@ -737,7 +591,8 @@
     "answer": "C",
     "explanation": "返回表达式被转换为声明的int类型，在可表示范围内截去小数部分。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_039"
   },
   {
     "knowledge_id": "func.return",
@@ -753,7 +608,8 @@
     "answer": "B",
     "explanation": "void函数可以用不带表达式的return提前结束。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_040"
   },
   {
     "knowledge_id": "func.local.scope",
@@ -767,7 +623,8 @@
     "answer": "A",
     "explanation": "普通自动对象的存储期受块执行限制，离开块后保存的指针不再指向存活对象。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_041"
   },
   {
     "knowledge_id": "func.local.scope",
@@ -783,67 +640,32 @@
     "answer": "B",
     "explanation": "内层同名标识符遮蔽外层标识符，此处使用局部x。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_042"
   },
   {
     "knowledge_id": "func.recursion",
-    "type": "programming",
-    "stem": "输入n（0<=n<=12），使用递归函数计算n的阶乘并输出，末尾换行。规定0!=1。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nlong long fact(int n) { return n<=1?1:n*fact(n-1); }\n\nint main(void) {\n    int n; n=5; printf(\"%lld\\n\",fact(n));\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "递归基为0或1，其他情况返回n乘以(n-1)的阶乘；long long容纳本题范围。",
+    "answer": "120\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：递归基为0或1，其他情况返回n乘以(n-1)的阶乘；long long容纳本题范围。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nlong long fact(int n) { return n<=1?1:n*fact(n-1); }\n\nint main(void) {\n    int n; scanf(\"%d\",&n); printf(\"%lld\\n\",fact(n));\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "0\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "1\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "5\n",
-        "expected": "120\n"
-      },
-      {
-        "input": "12\n",
-        "expected": "479001600\n"
-      }
-    ]
+    "id": "q_043"
   },
   {
     "knowledge_id": "func.recursion",
-    "type": "programming",
-    "stem": "定义F(0)=0、F(1)=1、F(n)=F(n-1)+F(n-2)。输入n（0<=n<=20），使用递归计算F(n)，输出并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint fib(int n) { return n<2?n:fib(n-1)+fib(n-2); }\n\nint main(void) {\n    int n; n=6; printf(\"%d\\n\",fib(n));\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "必须处理0和1两个递归基，本题限制n以避免朴素递归运行过慢。",
+    "answer": "8\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：必须处理0和1两个递归基，本题限制n以避免朴素递归运行过慢。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nint fib(int n) { return n<2?n:fib(n-1)+fib(n-2); }\n\nint main(void) {\n    int n; scanf(\"%d\",&n); printf(\"%d\\n\",fib(n));\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "0\n",
-        "expected": "0\n"
-      },
-      {
-        "input": "1\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "6\n",
-        "expected": "8\n"
-      },
-      {
-        "input": "20\n",
-        "expected": "6765\n"
-      }
-    ]
+    "id": "q_044"
   },
   {
     "knowledge_id": "func.prototype.missing",
@@ -859,7 +681,8 @@
     "answer": "B",
     "explanation": "C11不允许旧式隐式函数声明；应在调用点前提供可见声明。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_045"
   },
   {
     "knowledge_id": "func.prototype.missing",
@@ -875,59 +698,32 @@
     "answer": "C",
     "explanation": "调用者和定义必须使用兼容函数类型，公共头文件可统一原型。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_046"
   },
   {
     "knowledge_id": "func.array.parameter",
-    "type": "programming",
-    "stem": "输入n（1<=n<=20），再输入n个整数（-100到100）。编写 int sum(const int a[],int n)，输出元素和并换行；不得在函数内用sizeof(a)推算长度。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint sum(const int a[],int n) { int s=0; for(int i=0;i<n;i++) s+=a[i]; return s; }\n\nint main(void) {\n    int n=4,a[20]={1,2,3,4}; printf(\"%d\\n\",sum(a,n));\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "数组形参是指针，单独传入n控制访问范围。",
+    "answer": "10\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：数组形参是指针，单独传入n控制访问范围。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nint sum(const int a[],int n) { int s=0; for(int i=0;i<n;i++) s+=a[i]; return s; }\n\nint main(void) {\n    int n,a[20]; scanf(\"%d\",&n); for(int i=0;i<n;i++) scanf(\"%d\",&a[i]); printf(\"%d\\n\",sum(a,n));\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1\n7\n",
-        "expected": "7\n"
-      },
-      {
-        "input": "4\n1 2 3 4\n",
-        "expected": "10\n"
-      },
-      {
-        "input": "3\n-4 0 4\n",
-        "expected": "0\n"
-      }
-    ]
+    "id": "q_047"
   },
   {
     "knowledge_id": "func.array.parameter",
-    "type": "programming",
-    "stem": "输入n（1<=n<=20）和n个整数（-100到100）。编写 void reverse(int a[],int n) 原地逆序数组。输出逆序后的元素，空格分隔、行末无空格并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nvoid reverse(int a[],int n) { for(int i=0;i<n/2;i++) {int t=a[i];a[i]=a[n-1-i];a[n-1-i]=t;} }\n\nint main(void) {\n    int n=4,a[20]={1,2,3,4}; reverse(a,n); for(int i=0;i<n;i++) printf(\"%s%d\",i?\" \":\"\",a[i]); putchar('\\n');\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "函数通过指针访问原数组，长度由n传入，两端元素逐对交换。",
+    "answer": "4 3 2 1\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：函数通过指针访问原数组，长度由n传入，两端元素逐对交换。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nvoid reverse(int a[],int n) { for(int i=0;i<n/2;i++) {int t=a[i];a[i]=a[n-1-i];a[n-1-i]=t;} }\n\nint main(void) {\n    int n,a[20]; scanf(\"%d\",&n); for(int i=0;i<n;i++) scanf(\"%d\",&a[i]); reverse(a,n); for(int i=0;i<n;i++) printf(\"%s%d\",i?\" \":\"\",a[i]); putchar('\\n');\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1\n8\n",
-        "expected": "8\n"
-      },
-      {
-        "input": "4\n1 2 3 4\n",
-        "expected": "4 3 2 1\n"
-      },
-      {
-        "input": "3\n-2 0 5\n",
-        "expected": "5 0 -2\n"
-      }
-    ]
+    "id": "q_048"
   },
   {
     "knowledge_id": "struct.memory.alignment",
@@ -943,7 +739,8 @@
     "answer": "D",
     "explanation": "a偏移0，b偏移4占4字节，c偏移8；总尺寸向4的倍数补齐为12。",
     "difficulty": 3,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_049"
   },
   {
     "knowledge_id": "struct.memory.alignment",
@@ -959,7 +756,8 @@
     "answer": "B",
     "explanation": "两个char在偏移0和1，int在偏移4，末尾正好到8字节。",
     "difficulty": 3,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_050"
   },
   {
     "knowledge_id": "struct.pointer.access",
@@ -975,85 +773,44 @@
     "answer": "C",
     "explanation": "结构体指针使用->访问成员，等价于(*p).score。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_051"
   },
   {
     "knowledge_id": "struct.pointer.access",
-    "type": "programming",
-    "stem": "定义含int score成员的结构体。输入score（0到100），通过结构体指针将成绩增加5，最高不超过100，输出新成绩并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nstruct Student { int score; };\n\nint main(void) {\n    struct Student s; struct Student *p=&s; p->score=98; p->score+=5; if(p->score>100) p->score=100; printf(\"%d\\n\",p->score);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "用->访问并修改指针指向对象的成员，再进行上限处理。",
+    "answer": "100\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：用->访问并修改指针指向对象的成员，再进行上限处理。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nstruct Student { int score; };\n\nint main(void) {\n    struct Student s; struct Student *p=&s; scanf(\"%d\",&p->score); p->score+=5; if(p->score>100) p->score=100; printf(\"%d\\n\",p->score);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "80\n",
-        "expected": "85\n"
-      },
-      {
-        "input": "98\n",
-        "expected": "100\n"
-      },
-      {
-        "input": "0\n",
-        "expected": "5\n"
-      }
-    ]
+    "id": "q_052"
   },
   {
     "knowledge_id": "struct.array",
-    "type": "programming",
-    "stem": "使用结构体数组保存学生的整数id和score。输入n（1到20），再输入n组id和score（id为1到1000的互异整数，score为0到100）。输出最高分学生的id与score，空格分隔并换行；并列取最先输入者。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nstruct Student { int id,score; };\n\nint main(void) {\n    int n=3,best=0; struct Student a[20]={{1,80},{2,95},{3,95}}; for(int i=0;i<n;i++){if(a[i].score>a[best].score)best=i;} printf(\"%d %d\\n\",a[best].id,a[best].score);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "按输入顺序遍历，仅发现严格更高分才更新下标，因此保留并列第一人。",
+    "answer": "2 95\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：按输入顺序遍历，仅发现严格更高分才更新下标，因此保留并列第一人。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nstruct Student { int id,score; };\n\nint main(void) {\n    int n,best=0; struct Student a[20]; scanf(\"%d\",&n); for(int i=0;i<n;i++){scanf(\"%d%d\",&a[i].id,&a[i].score);if(a[i].score>a[best].score)best=i;} printf(\"%d %d\\n\",a[best].id,a[best].score);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1\n3 0\n",
-        "expected": "3 0\n"
-      },
-      {
-        "input": "3\n1 80\n2 95\n3 95\n",
-        "expected": "2 95\n"
-      },
-      {
-        "input": "2\n9 100\n4 30\n",
-        "expected": "9 100\n"
-      }
-    ]
+    "id": "q_053"
   },
   {
     "knowledge_id": "struct.array",
-    "type": "programming",
-    "stem": "用结构体数组保存n名学生的id和score。输入n（1到20）及n组数据（id为1到1000的互异整数，score为0到100）。按输入顺序逐行输出score>=60的学生id；若无人及格，输出NONE。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nstruct Student { int id,score; };\n\nint main(void) {\n    int n=3,found=0; struct Student a[20]={{1,59},{2,60},{3,90}}; for(int i=0;i<n;i++)if(a[i].score>=60){printf(\"%d\\n\",a[i].id);found=1;} if(!found)puts(\"NONE\");\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "逐个读取结构体成员，使用>=60包含及格边界，用标记处理无人及格情况。",
+    "answer": "2\n3\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：逐个读取结构体成员，使用>=60包含及格边界，用标记处理无人及格情况。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\nstruct Student { int id,score; };\n\nint main(void) {\n    int n,found=0; struct Student a[20]; scanf(\"%d\",&n); for(int i=0;i<n;i++)scanf(\"%d%d\",&a[i].id,&a[i].score); for(int i=0;i<n;i++)if(a[i].score>=60){printf(\"%d\\n\",a[i].id);found=1;} if(!found)puts(\"NONE\");\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "3\n1 59\n2 60\n3 90\n",
-        "expected": "2\n3\n"
-      },
-      {
-        "input": "1\n7 10\n",
-        "expected": "NONE\n"
-      },
-      {
-        "input": "1\n8 100\n",
-        "expected": "8\n"
-      }
-    ]
+    "id": "q_054"
   },
   {
     "knowledge_id": "file.open.mode",
@@ -1069,7 +826,8 @@
     "answer": "C",
     "explanation": "a以追加方式写入，w会截断已有文件。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_055"
   },
   {
     "knowledge_id": "file.open.mode",
@@ -1083,7 +841,8 @@
     "answer": "A",
     "explanation": "w模式打开成功会截断已有文件；打开失败则不能据此判断文件已改变。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_056"
   },
   {
     "knowledge_id": "file.binary.io",
@@ -1099,7 +858,8 @@
     "answer": "B",
     "explanation": "返回值计量的是完整元素个数，不是字节数；短读可能来自文件末尾或错误。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_057"
   },
   {
     "knowledge_id": "file.binary.io",
@@ -1115,7 +875,8 @@
     "answer": "A",
     "explanation": "参数依次是数据地址、单元素字节数、元素数和文件流。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_058"
   },
   {
     "knowledge_id": "file.close",
@@ -1129,7 +890,8 @@
     "answer": "A",
     "explanation": "关闭也可能遇到写入错误，不能只检查前面的写入调用。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_059"
   },
   {
     "knowledge_id": "file.close",
@@ -1143,7 +905,8 @@
     "answer": "B",
     "explanation": "数据可能仍在用户态缓冲区，异常终止时不能保证已刷新。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_060"
   },
   {
     "knowledge_id": "pointer.basic",
@@ -1159,33 +922,20 @@
     "answer": "B",
     "explanation": "p保存x的地址，通过*p赋值就是修改x。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_061"
   },
   {
     "knowledge_id": "pointer.basic",
-    "type": "programming",
-    "stem": "输入整数x（-100到100），用指针指向x，通过解引用将其加1，输出x并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    int x; x=-1; int *p=&x; (*p)++; printf(\"%d\\n\",x);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "(*p)++修改被指向的整数；p++则是移动指针，含义不同。",
+    "answer": "0\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：(*p)++修改被指向的整数；p++则是移动指针，含义不同。",
     "difficulty": 1,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    int x; scanf(\"%d\",&x); int *p=&x; (*p)++; printf(\"%d\\n\",x);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "-1\n",
-        "expected": "0\n"
-      },
-      {
-        "input": "0\n",
-        "expected": "1\n"
-      },
-      {
-        "input": "100\n",
-        "expected": "101\n"
-      }
-    ]
+    "id": "q_062"
   },
   {
     "knowledge_id": "pointer.array.relation",
@@ -1201,7 +951,8 @@
     "answer": "A",
     "explanation": "数组下标运算a[i]等价于*(a+i)。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_063"
   },
   {
     "knowledge_id": "pointer.array.relation",
@@ -1217,7 +968,8 @@
     "answer": "B",
     "explanation": "指针加1按所指类型的大小移动一个元素。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_064"
   },
   {
     "knowledge_id": "pointer.dangling",
@@ -1231,7 +983,8 @@
     "answer": "B",
     "explanation": "free释放内存，但不会自动重写保存地址的指针变量或其别名。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_065"
   },
   {
     "knowledge_id": "pointer.dangling",
@@ -1247,7 +1000,8 @@
     "answer": "A",
     "explanation": "普通自动局部对象随函数块退出结束生命周期，返回其地址不能延长生命周期。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_066"
   },
   {
     "knowledge_id": "memory.malloc.free",
@@ -1263,33 +1017,20 @@
     "answer": "B",
     "explanation": "malloc参数是字节数，需乘单元素大小；还要检查返回值。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_067"
   },
   {
     "knowledge_id": "memory.malloc.free",
-    "type": "programming",
-    "stem": "输入n（1到100）和n个整数（-100到100）。使用malloc分配数组，求和后free释放内存，输出和并换行。假定测试环境可满足分配，代码仍需检查失败。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n=3; int values[3]={2,-5,8}; int *p=malloc((size_t)n*sizeof *p); if(!p)return 1; int s=0; for(int i=0;i<n;i++){p[i]=values[i];s+=p[i];} printf(\"%d\\n\",s); free(p);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "按元素个数分配、检查指针、使用后释放；单凭输出正确不能证明没有内存泄漏。",
+    "answer": "5\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：按元素个数分配、检查指针、使用后释放；单凭输出正确不能证明没有内存泄漏。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n#include <stdlib.h>\n\n\nint main(void) {\n    int n; scanf(\"%d\",&n); int *p=malloc((size_t)n*sizeof *p); if(!p)return 1; int s=0; for(int i=0;i<n;i++){scanf(\"%d\",&p[i]);s+=p[i];} printf(\"%d\\n\",s); free(p);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "1\n0\n",
-        "expected": "0\n"
-      },
-      {
-        "input": "3\n2 -5 8\n",
-        "expected": "5\n"
-      },
-      {
-        "input": "4\n100 100 -100 -100\n",
-        "expected": "0\n"
-      }
-    ]
+    "id": "q_068"
   },
   {
     "knowledge_id": "pointer.null",
@@ -1305,7 +1046,8 @@
     "answer": "B",
     "explanation": "空指针不指向可访问对象，解引用不合法，不能保证某种固定运行现象。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_069"
   },
   {
     "knowledge_id": "pointer.null",
@@ -1321,7 +1063,8 @@
     "answer": "B",
     "explanation": "NULL清楚表示暂无对象，但仍不能直接解引用。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_070"
   },
   {
     "knowledge_id": "pointer.const",
@@ -1337,7 +1080,8 @@
     "answer": "B",
     "explanation": "const int *限制经p修改对象，不限制指针变量重新指向。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_071"
   },
   {
     "knowledge_id": "pointer.const",
@@ -1353,7 +1097,8 @@
     "answer": "C",
     "explanation": "p是不可改向的指针，但所指int并未限定为const。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_072"
   },
   {
     "knowledge_id": "pointer.string",
@@ -1369,33 +1114,20 @@
     "answer": "A",
     "explanation": "a是可修改字符数组；字符串字面量不能修改，数组不能整体赋值。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_073"
   },
   {
     "knowledge_id": "pointer.string",
-    "type": "programming",
-    "stem": "输入一个1到30个字符、仅含大小写英文字母的单词，使用字符指针遍历，统计其中大写英文字母的个数，输出并换行。",
-    "code": "",
+    "type": "output_predict",
+    "stem": "阅读下面的完整 C 程序，写出运行后的输出。程序中的数据已固定，无需输入；保留输出中的空格及换行。",
+    "code": "#include <stdio.h>\n\nint main(void) {\n    char s[31]=\"AbCde\"; int n=0; for(const char *p=s;*p;p++)if(*p>='A'&&*p<='Z')n++; printf(\"%d\\n\",n);\n    return 0;\n}\n",
     "options": [],
-    "answer": "",
-    "explanation": "从首字符开始逐个移动指针，遇到空字符终止，范围判断大写字母。",
+    "answer": "2\n",
+    "explanation": "本题由编程题改为输出预测题，数据已固定在代码中。原知识点说明：从首字符开始逐个移动指针，遇到空字符终止，范围判断大写字母。",
     "difficulty": 2,
     "reviewer": "chenakan",
-    "ref_code": "#include <stdio.h>\n\n\nint main(void) {\n    char s[31]; scanf(\"%30s\",s); int n=0; for(const char *p=s;*p;p++)if(*p>='A'&&*p<='Z')n++; printf(\"%d\\n\",n);\n    return 0;\n}\n",
-    "cases": [
-      {
-        "input": "AbCde\n",
-        "expected": "2\n"
-      },
-      {
-        "input": "abc\n",
-        "expected": "0\n"
-      },
-      {
-        "input": "XYZ\n",
-        "expected": "3\n"
-      }
-    ]
+    "id": "q_074"
   },
   {
     "knowledge_id": "memory.realloc",
@@ -1411,7 +1143,8 @@
     "answer": "A",
     "explanation": "非零大小重分配失败时原块仍有效；直接覆盖p可能丢失原地址而泄漏。",
     "difficulty": 3,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_075"
   },
   {
     "knowledge_id": "memory.realloc",
@@ -1427,7 +1160,8 @@
     "answer": "C",
     "explanation": "成功后以返回指针为准；可能移动内存，新增字节未初始化。",
     "difficulty": 3,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_076"
   },
   {
     "knowledge_id": "preprocessor.macro",
@@ -1443,7 +1177,8 @@
     "answer": "B",
     "explanation": "文本展开为1+2*1+2，按优先级计算为5。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_077"
   },
   {
     "knowledge_id": "preprocessor.macro",
@@ -1459,7 +1194,8 @@
     "answer": "C",
     "explanation": "给每个参数出现位置和整个表达式加括号；这仍不消除重复求值问题。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_078"
   },
   {
     "knowledge_id": "preprocessor.header.guard",
@@ -1475,7 +1211,8 @@
     "answer": "A",
     "explanation": "首次包含定义宏，后续包含因宏已存在跳过受保护内容。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_079"
   },
   {
     "knowledge_id": "preprocessor.header.guard",
@@ -1491,7 +1228,8 @@
     "answer": "B",
     "explanation": "包含保护只作用于单个翻译单元；通常头文件extern声明，某个.c文件负责唯一外部定义。",
     "difficulty": 3,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_080"
   },
   {
     "knowledge_id": "preprocessor.conditional",
@@ -1505,7 +1243,8 @@
     "answer": "A",
     "explanation": "ifdef只检查是否定义，不检查宏值是否为0。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_081"
   },
   {
     "knowledge_id": "preprocessor.conditional",
@@ -1519,7 +1258,8 @@
     "answer": "B",
     "explanation": "#if计算展开后的常量表达式，0为假；这与#ifdef不同。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_082"
   },
   {
     "knowledge_id": "stdlib.formatted.io",
@@ -1535,7 +1275,8 @@
     "answer": "C",
     "explanation": "scanf需要变量地址；float对应%f、int对应%d，%lf要求double指针。",
     "difficulty": 1,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_083"
   },
   {
     "knowledge_id": "stdlib.formatted.io",
@@ -1551,7 +1292,8 @@
     "answer": "B",
     "explanation": "%s跳过前导空白并在后续空白处停止，宽度9限制读取字符数以留出终止符。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_084"
   },
   {
     "knowledge_id": "stdlib.dynamic.memory",
@@ -1567,7 +1309,8 @@
     "answer": "B",
     "explanation": "calloc清零分配区域；不能笼统推断所有类型的全零位模式都是其语义零值。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_085"
   },
   {
     "knowledge_id": "stdlib.dynamic.memory",
@@ -1583,6 +1326,7 @@
     "answer": "C",
     "explanation": "calloc将所有位清零，对整数int对应数值0；使用完后仍需free。",
     "difficulty": 2,
-    "reviewer": "chenakan"
+    "reviewer": "chenakan",
+    "id": "q_086"
   }
 ]
