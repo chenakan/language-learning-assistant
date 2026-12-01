@@ -159,32 +159,43 @@ _FALLBACK_QUESTIONS = [
     },
 ]
 
-# ---------- 题库（优先读 questions.json，缺失时用内置兜底） ----------
-# 团队题库 86 题放在 questions.json，前端只读这份；
-# 文件缺失或格式不对时回退到内置 12 题，保证页面永远能跑。
-_QUESTIONS_FILE = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "questions.json")
+# ---------- 题库（唯一数据源：data/question_reviewed_86.json） ----------
+# 仓库里只保留 data/question_reviewed_86.json 一份，避免两份题库各自漂移。
+# - 容器：构建时把 data 那份复制成同目录 questions.json，这里优先读到它
+# - 本地开发：没有 questions.json 时直接读 data/ 那份
+# - 都没有 / 解析失败：回退内置 12 题，保证页面永远能跑
+_BASE_DIR = _os.path.dirname(_os.path.abspath(__file__))
+_QUESTION_FILES = [
+    _os.path.join(_BASE_DIR, "questions.json"),                      # 容器内构建产物
+    _os.path.join(_BASE_DIR, "data", "question_reviewed_86.json"),   # 仓库唯一数据源
+]
 
 
 def _load_questions() -> list:
-    """读 questions.json 并校验。
+    """按候选路径读题库并校验。
 
     - 顶层可以是数组，也可以是 {"questions": [...]}
     - 缺 id / knowledge_id 的条目跳过
     - knowledge_id 归一化到标准 ID；不在白名单的条目跳过并计数
     """
-    try:
-        with open(_QUESTIONS_FILE, encoding="utf-8") as f:
-            data = _json.load(f)
-    except FileNotFoundError:
-        return []
-    except Exception as exc:
-        print(f"[题库] questions.json 解析失败，改用内置题库：{exc}")
-        return []
+    data, used = None, ""
+    for path in _QUESTION_FILES:
+        if not _os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = _json.load(f)
+            used = path
+            break
+        except Exception as exc:
+            print(f"[题库] {_os.path.basename(path)} 解析失败，试下一个：{exc}")
+    if data is None:
+        return [], ""
 
     if isinstance(data, dict):
         data = data.get("questions") or []
     if not isinstance(data, list):
-        return []
+        return [], ""
 
     out, skipped = [], 0
     for q in data:
@@ -202,12 +213,13 @@ def _load_questions() -> list:
         out.append(item)
 
     if skipped:
-        print(f"[题库] questions.json 有 {skipped} 条被跳过（缺字段或知识点不在白名单）")
-    return out
+        print(f"[题库] {_os.path.basename(used)} 有 {skipped} 条被跳过（缺字段或知识点不在白名单）")
+    return out, used
 
 
-QUESTIONS = _load_questions() or _FALLBACK_QUESTIONS
-QUESTION_SOURCE = "questions.json" if QUESTIONS is not _FALLBACK_QUESTIONS else "内置"
+_loaded, _used_path = _load_questions()
+QUESTIONS = _loaded or _FALLBACK_QUESTIONS
+QUESTION_SOURCE = _os.path.relpath(_used_path, _BASE_DIR) if _loaded else "内置"
 
 
 # ---------- 问答（对应 /api/chat，引用格式：引用：knowledge_id） ----------
