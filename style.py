@@ -121,7 +121,7 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   background: rgba(255,255,255,0.92);
   border: 1px solid {COLORS['line']};
   border-radius: 16px;
-  padding: 12px 16px;
+  padding: 12px 16px 20px;
   box-shadow: 0 3px 14px rgba(15,23,42,0.04);
 }}
 .card {{
@@ -172,6 +172,12 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 }}
 .pill.warn {{ background: rgba(245,158,11,0.14); color: #B45309; }}
 .pill.info {{ background: rgba(37,99,235,0.12); color: #1D4ED8; }}
+.answer-extras {{ margin: 0; padding: 0; }}
+.pill-row {{
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin: 10px 0 0 0; padding: 0 0 2px 6px; max-width: calc(100% - 6px);
+  align-items: center;
+}}
 .hint {{ color: {COLORS['muted']}; font-size: 13px; }}
 
 /* ---------- 章节标题 ---------- */
