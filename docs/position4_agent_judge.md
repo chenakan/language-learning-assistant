@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（54 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题内联题目解析（方案A：JSON+五号位标记格式）、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（55 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题内联题目解析（方案A：JSON+五号位标记格式）、聊天错题引导不超claim、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -219,6 +219,8 @@ prompt = "【判题】" + json.dumps(payload, ensure_ascii=False)
 
 **22 道编程题转填输出（与2号位确认）**：转换后 `type=output_predict`、`code` 必须自包含无 scanf（原 `scanf` 输入改硬编码值）、`answer` 为参考代码实跑输出、`options=[]`、原 `ref_code` 作为展示给学生的 `code`。转换版 JSON 需提交进仓库（当前 `data/question_reviewed_86.json` 仍为 64 choice + 22 programming）。
 
+**聊天错题引导（最小清单第7项）**：聊天里的错题登记为会话内记录，确认回复不再声称"已保存到错题本/已计入掌握度"，改为引导到 ② 错题本页 正式保存入库（保存后才计入一次错误作答、掌握度下降）；开场白同步改为"正式保存请到 ② 错题本页"。正式错题入口（pages/2）保存即写 practice 记录，保证薄弱点与掌握度真实反映。
+
 ### 四号位 → 五号位学习报告响应契约（v1）
 
 学习报告分支成功执行时，最终 Answer 节点输出 `mastery_report.response_json`，因此 Dify 对话响应的完整 `answer` 是一个 JSON 文本。五号位在流式响应结束后对完整 `answer` 做一次 JSON 解析，取得 `reply` 和 `report`；`report` 已经是对象，不需要再次解析。其他意图的 `answer` 仍是普通文本。旧 `report_json` 仅保留为工作流内部兼容输出，不是五号位取数入口。
@@ -299,5 +301,5 @@ prompt = "【判题】" + json.dumps(payload, ensure_ascii=False)
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
 python tests/test_grader.py -v        # 19 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 54 项 DSL 代码节点测试（无需 Docker）
+python tests/test_workflow_code.py -v # 55 项 DSL 代码节点测试（无需 Docker）
 ```

@@ -408,6 +408,18 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertFalse(records[0]["correct"])
         self.assertEqual(committed["new_pending"], "")
 
+    def test_chat_mistake_confirm_guides_to_formal_page(self):
+        # 第7项：聊天登记不声称已保存/已计入掌握度，引导到正式错题页
+        pending = json.dumps({
+            "question": "题", "my_answer": "A", "correct_answer": "B",
+            "reason": "r", "knowledge_id": "control.if.else", "error_type": "待分析",
+        }, ensure_ascii=False)
+        committed = node_main("confirm_commit")("确认", pending, "[]", "[]")
+        reply = committed["reply"]
+        self.assertNotIn("已保存到错题本", reply)
+        self.assertNotIn("已计入掌握度", reply)
+        self.assertIn("错题本页", reply)
+
     def test_mistake_student_provided_answers_stay_unmodified(self):
         raw = json.dumps({
             "question": "if 语句后误加分号会怎样？",

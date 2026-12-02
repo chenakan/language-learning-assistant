@@ -78,7 +78,7 @@ workflow:
 
       1️⃣ 解答 C 语言知识点（带代码示例和引用）
 
-      2️⃣ 帮你登记错题并自动归类（回复“确认”保存），随时说“查错题本”回顾
+      2️⃣ 帮你整理错题并自动归类（正式保存请到 ② 错题本页），随时说“查错题本”回顾
 
       3️⃣ 按薄弱点出针对性练习题
 
@@ -1237,9 +1237,9 @@ workflow:
           \    except Exception:\n        return dict(keep, reply=\"待确认数据损坏，请重新录入错题。\"\
           )\n    now = time.time()\n    d[\"ts\"] = now\n    ms.append(d)\n    kid\
           \ = d.get(\"knowledge_id\", \"\")\n    if kid:\n        rs.append({\"knowledge_id\"\
-          : kid, \"correct\": False, \"ts\": now})\n    card = \"\U0001F4D2 已保存到错题本（第\
+          : kid, \"correct\": False, \"ts\": now})\n    card = \"\U0001F4D2 已整理并归类（会话内第\
           \ \" + str(len(ms)) + \" 条）\\n题目：\" + str(d.get(\"question\", \"\")) + \"\
-          \\n知识点：\" + (kid or \"未归类\") + \"\\n该错题已计入掌握度（一次错误作答）。说“我的掌握度”查看画像。\"\n\
+          \\n知识点：\" + (kid or \"未归类\") + \"\\n聊天登记为会话内记录，暂不直接写入本地错题本；请到 ② 错题本页 保存入库，保存后计入一次错误作答、掌握度下降。\"\n\
           \    return {\"reply\": card, \"new_mistakes\": json.dumps(ms, ensure_ascii=False),\
           \ \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_pending\":\
           \ \"\"}"
