@@ -62,7 +62,7 @@ def is_valid_kid(kid: str) -> bool:
 
 # ---------- 种子题库（字段对齐方案 §6.4） ----------
 # type: choice（选择）/ output_predict（输出预测，带 code）
-QUESTIONS = [
+_FALLBACK_QUESTIONS = [
     {
         "id": "q_basic_001", "knowledge_id": "basics.variable.init", "type": "choice",
         "stem": "下列哪个是合法的 C 语言变量名？",
@@ -158,6 +158,69 @@ QUESTIONS = [
         "difficulty": 1,
     },
 ]
+
+# ---------- 题库（唯一数据源：data/question_reviewed_86.json） ----------
+# 仓库里只保留 data/question_reviewed_86.json 一份，避免两份题库各自漂移。
+# - 容器：构建时把 data 那份复制成同目录 questions.json，这里优先读到它
+# - 本地开发：没有 questions.json 时直接读 data/ 那份
+# - 都没有 / 解析失败：回退内置 12 题，保证页面永远能跑
+_BASE_DIR = _os.path.dirname(_os.path.abspath(__file__))
+_QUESTION_FILES = [
+    _os.path.join(_BASE_DIR, "questions.json"),                      # 容器内构建产物
+    _os.path.join(_BASE_DIR, "data", "question_reviewed_86.json"),   # 仓库唯一数据源
+]
+
+
+def _load_questions() -> list:
+    """按候选路径读题库并校验。
+
+    - 顶层可以是数组，也可以是 {"questions": [...]}
+    - 缺 id / knowledge_id 的条目跳过
+    - knowledge_id 归一化到标准 ID；不在白名单的条目跳过并计数
+    """
+    data, used = None, ""
+    for path in _QUESTION_FILES:
+        if not _os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = _json.load(f)
+            used = path
+            break
+        except Exception as exc:
+            print(f"[题库] {_os.path.basename(path)} 解析失败，试下一个：{exc}")
+    if data is None:
+        return [], ""
+
+    if isinstance(data, dict):
+        data = data.get("questions") or []
+    if not isinstance(data, list):
+        return [], ""
+
+    out, skipped = [], 0
+    for q in data:
+        if not isinstance(q, dict):
+            skipped += 1
+            continue
+        qid = str(q.get("id") or "").strip()
+        kid = normalize_kid(str(q.get("knowledge_id") or "").strip())
+        if not qid or kid not in KNOWLEDGE_POINTS:
+            skipped += 1
+            continue
+        item = dict(q)
+        item["id"] = qid
+        item["knowledge_id"] = kid
+        out.append(item)
+
+    if skipped:
+        print(f"[题库] {_os.path.basename(used)} 有 {skipped} 条被跳过（缺字段或知识点不在白名单）")
+    return out, used
+
+
+_loaded, _used_path = _load_questions()
+QUESTIONS = _loaded or _FALLBACK_QUESTIONS
+QUESTION_SOURCE = _os.path.relpath(_used_path, _BASE_DIR) if _loaded else "内置"
+
 
 # ---------- 问答（对应 /api/chat，引用格式：引用：knowledge_id） ----------
 MOCK_CHAT_ANSWERS = [
