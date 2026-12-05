@@ -10,6 +10,12 @@
 !knowledge_ids.json
 !data
 !data/question_reviewed_86.json
+
+# 运行期产物不进镜像：数据库、日志与本地配置
+data/*.db
+data/*.db-journal
+data/*.db-wal
+.env
 !Dockerfile.frontend
 !pages
 !pages/**
