@@ -81,6 +81,7 @@
 ├── mock.py                   演示题库与知识点常量
 ├── docs/                     项目文档与答辩材料
 ├── tests/                    测试脚本
+├── tools/                    自检与数据迁移脚本
 ├── start.ps1                 一键启动，Windows
 ├── start.sh                  一键启动，macOS 与 Linux
 └── llm/                      早期自研模型客户端，不参与运行，过程留档
