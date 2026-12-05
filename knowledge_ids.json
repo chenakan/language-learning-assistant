@@ -1,0 +1,217 @@
+[
+  {
+    "id": "basics.data.type",
+    "name": "数据类型与取值范围",
+    "chapter": "基础语法"
+  },
+  {
+    "id": "basics.variable.init",
+    "name": "变量声明与初始化",
+    "chapter": "基础语法"
+  },
+  {
+    "id": "basics.operator.precedence",
+    "name": "运算符与优先级",
+    "chapter": "基础语法"
+  },
+  {
+    "id": "basics.integer.division",
+    "name": "整数除法与取模",
+    "chapter": "基础语法"
+  },
+  {
+    "id": "basics.type.conversion",
+    "name": "隐式与显式类型转换",
+    "chapter": "基础语法"
+  },
+  {
+    "id": "basics.format.io",
+    "name": "格式化输入输出",
+    "chapter": "基础语法"
+  },
+  {
+    "id": "control.if.else",
+    "name": "if 与 else 配对",
+    "chapter": "流程控制"
+  },
+  {
+    "id": "control.switch.break",
+    "name": "switch 与 break",
+    "chapter": "流程控制"
+  },
+  {
+    "id": "control.for.boundary",
+    "name": "for 循环与边界",
+    "chapter": "流程控制"
+  },
+  {
+    "id": "control.while.do",
+    "name": "while 与 do-while",
+    "chapter": "流程控制"
+  },
+  {
+    "id": "control.break.continue",
+    "name": "break 与 continue",
+    "chapter": "流程控制"
+  },
+  {
+    "id": "control.nested.loop",
+    "name": "循环嵌套",
+    "chapter": "流程控制"
+  },
+  {
+    "id": "array.basic",
+    "name": "数组定义与初始化",
+    "chapter": "数组与字符串"
+  },
+  {
+    "id": "array.out.of.bounds",
+    "name": "数组越界访问",
+    "chapter": "数组与字符串"
+  },
+  {
+    "id": "string.termination",
+    "name": "字符串结束符与存储空间",
+    "chapter": "数组与字符串"
+  },
+  {
+    "id": "array.parameter.decay",
+    "name": "数组传参与指针退化",
+    "chapter": "数组与字符串"
+  },
+  {
+    "id": "string.copy.compare",
+    "name": "字符串复制与比较",
+    "chapter": "数组与字符串"
+  },
+  {
+    "id": "func.declaration",
+    "name": "函数声明与定义的区别",
+    "chapter": "函数"
+  },
+  {
+    "id": "func.pass.by.value",
+    "name": "传值与传址",
+    "chapter": "函数"
+  },
+  {
+    "id": "func.return",
+    "name": "返回值与 return",
+    "chapter": "函数"
+  },
+  {
+    "id": "func.local.scope",
+    "name": "局部变量的作用域与生命周期",
+    "chapter": "函数"
+  },
+  {
+    "id": "func.recursion",
+    "name": "递归函数",
+    "chapter": "函数"
+  },
+  {
+    "id": "func.prototype.missing",
+    "name": "函数原型缺失的隐患",
+    "chapter": "函数"
+  },
+  {
+    "id": "func.array.parameter",
+    "name": "数组作为函数参数退化为指针",
+    "chapter": "函数"
+  },
+  {
+    "id": "struct.memory.alignment",
+    "name": "结构体内存对齐",
+    "chapter": "结构体与文件"
+  },
+  {
+    "id": "struct.pointer.access",
+    "name": "结构体指针与成员访问",
+    "chapter": "结构体与文件"
+  },
+  {
+    "id": "struct.array",
+    "name": "结构体数组的初始化与遍历",
+    "chapter": "结构体与文件"
+  },
+  {
+    "id": "file.open.mode",
+    "name": "文件打开模式 r / w / a 的区别",
+    "chapter": "结构体与文件"
+  },
+  {
+    "id": "file.binary.io",
+    "name": "fread 与 fwrite 二进制文件读写",
+    "chapter": "结构体与文件"
+  },
+  {
+    "id": "file.close",
+    "name": "fclose 关闭文件的必要性",
+    "chapter": "结构体与文件"
+  },
+  {
+    "id": "pointer.basic",
+    "name": "指针基础",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "pointer.array.relation",
+    "name": "指针与数组的关系",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "pointer.dangling",
+    "name": "野指针与悬空指针",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "memory.malloc.free",
+    "name": "malloc/free 动态内存",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "pointer.null",
+    "name": "空指针与指针初始化",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "pointer.const",
+    "name": "const 与指针",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "pointer.string",
+    "name": "字符指针与字符数组",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "memory.realloc",
+    "name": "realloc 的正确使用",
+    "chapter": "指针与内存"
+  },
+  {
+    "id": "preprocessor.macro",
+    "name": "宏定义与副作用",
+    "chapter": "预处理与标准库"
+  },
+  {
+    "id": "preprocessor.header.guard",
+    "name": "头文件包含与包含保护",
+    "chapter": "预处理与标准库"
+  },
+  {
+    "id": "preprocessor.conditional",
+    "name": "条件编译",
+    "chapter": "预处理与标准库"
+  },
+  {
+    "id": "stdlib.formatted.io",
+    "name": "标准输入输出与格式匹配",
+    "chapter": "预处理与标准库"
+  },
+  {
+    "id": "stdlib.dynamic.memory",
+    "name": "动态内存分配与释放",
+    "chapter": "预处理与标准库"
+  }
+]
