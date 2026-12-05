@@ -6,8 +6,7 @@
 不带参数时默认校验 fixtures/learning_report_sample.json（四号位 2026-11-22 真实样例）。
 退出码 0 = 全部通过；1 = 存在失败项。联调时四号位每发一版新样例，重跑一次本脚本即可。
 
-校验依据：docs/interface-contract.md §1（学习报告核心契约 v1）。
-检查项与 docs/联调验证报告.md 中 2026-11-22 验证记录一一对应。
+校验依据：学习报告核心契约 v1，字段说明见 docs/frontend.md。
 """
 
 import json
@@ -148,7 +147,7 @@ def main():
             failed += 1
     print(f"\n通过 {len(results) - failed}/{len(results)}")
     if failed:
-        print("存在失败项，请对照 docs/interface-contract.md §1 排查。")
+        print("存在失败项，请对照学习报告契约与 docs/frontend.md 排查。")
         sys.exit(1)
     print("全部通过。")
 

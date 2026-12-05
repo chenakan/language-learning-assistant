@@ -7,7 +7,7 @@
 正常应输出：HTTP 200 / ANSWER（Dify 真实回答）/ CONV_ID（会话 ID，
             说明 conversation_id 已返回，前端可保存复用）
 
-这是 2026-11-22 联调通过的验证脚本（详见 docs/联调验证报告.md），
+这是联调通过后固化的验证脚本，
 改了 DIFY_BASE_URL / 编排或部署后复跑一次即可。
 """
 import json
