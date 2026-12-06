@@ -1395,7 +1395,7 @@ services:
       - default
     restart: always
 
-  # 前端：五号位 Streamlit 四页面（学习目标 / 智能答疑 / 练习判题 / 学习报告）
+  # 前端：五号位 Streamlit 五页面（知识点问答 / 错题本 / 针对性练习 / 学习报告 / 学习目标）
   # 调用 Dify 应用 API，容器内用服务名 nginx 访问，不依赖宿主机端口
   streamlit:
     build:
