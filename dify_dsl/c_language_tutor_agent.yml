@@ -78,7 +78,7 @@ workflow:
 
       1️⃣ 解答 C 语言知识点（带代码示例和引用）
 
-      2️⃣ 帮你登记错题并自动归类（回复“确认”保存），随时说“查错题本”回顾
+      2️⃣ 帮你整理错题并自动归类（正式保存请到 ② 错题本页），随时说“查错题本”回顾
 
       3️⃣ 按薄弱点出针对性练习题
 
@@ -566,13 +566,17 @@ workflow:
         - role: system
           text: '你是 C 语言学习辅导 AI 助教，只服务 C 语言学习，面向零基础新手。
 
+            【参考资料】
+
+            {{#context#}}
+
             回答要求（务必精简、控制长度）：
 
-            1. 先给一句结论，再用不超过 3 句话解释；依据参考资料，资料不足时可补充可靠知识，不得编造。
+            1. 先给一句结论，再用不超过 3 句话解释；依据上方参考资料回答，资料不足时可补充可靠知识，不得编造。
 
             2. 代码示例仅在必要时给出，最多 10 行（```c 代码块），关键行加注释；纯概念问题可不给代码。
 
-            3. 末尾一行标注引用的知识点编号（只能用参考资料里出现的编号），格式：引用：pointer.basic。
+            3. 末尾一行标注引用的知识点编号（只能引用上方参考资料里真实出现的编号，没有则省略此行），格式：引用：pointer.basic。
 
             4. 与 C 语言无关的问题，礼貌拒绝并引导回 C 语言话题。'
         selected: false
@@ -1237,9 +1241,9 @@ workflow:
           \    except Exception:\n        return dict(keep, reply=\"待确认数据损坏，请重新录入错题。\"\
           )\n    now = time.time()\n    d[\"ts\"] = now\n    ms.append(d)\n    kid\
           \ = d.get(\"knowledge_id\", \"\")\n    if kid:\n        rs.append({\"knowledge_id\"\
-          : kid, \"correct\": False, \"ts\": now})\n    card = \"\U0001F4D2 已保存到错题本（第\
+          : kid, \"correct\": False, \"ts\": now})\n    card = \"\U0001F4D2 已整理并归类（会话内第\
           \ \" + str(len(ms)) + \" 条）\\n题目：\" + str(d.get(\"question\", \"\")) + \"\
-          \\n知识点：\" + (kid or \"未归类\") + \"\\n该错题已计入掌握度（一次错误作答）。说“我的掌握度”查看画像。\"\n\
+          \\n知识点：\" + (kid or \"未归类\") + \"\\n聊天登记为会话内记录，暂不直接写入本地错题本；请到 ② 错题本页 保存入库，保存后计入一次错误作答、掌握度下降。\"\n\
           \    return {\"reply\": card, \"new_mistakes\": json.dumps(ms, ensure_ascii=False),\
           \ \"new_records\": json.dumps(rs, ensure_ascii=False), \"new_pending\":\
           \ \"\"}"

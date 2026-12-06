@@ -1,8 +1,8 @@
 """知识点 ID 迁移：把本地 SQLite 里的旧 ID 换成团队标准 ID。
 
 用法：
-    python migrate_knowledge_ids.py            # 预演，只打印不改
-    python migrate_knowledge_ids.py --apply    # 真正执行
+    python tools/migrate_knowledge_ids.py            # 预演，只打印不改
+    python tools/migrate_knowledge_ids.py --apply    # 真正执行
 
 会扫描 app/data/ 下所有 xiaoyi*.db（默认库 + 各学号库），
 更新 mistakes / practice / goals 三张表的 knowledge_id。
@@ -15,9 +15,22 @@ import os
 import sqlite3
 import sys
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
 import mock
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+# Windows 控制台默认 GBK，输出 emoji 会抛 UnicodeEncodeError
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+_CANDIDATES = [
+    os.path.join(ROOT, "deploy", "volumes", "frontend-data"),
+    os.path.join(ROOT, "data"),
+]
+DATA_DIR = next((d for d in _CANDIDATES if os.path.isdir(d)), _CANDIDATES[0])
 LEGACY = mock.LEGACY_ID_MAP
 
 
@@ -82,7 +95,7 @@ def main():
 
     print(f"\n{'✅ 已更新' if apply else 'ℹ️ 待更新'} {total} 条记录")
     if not apply and total:
-        print("确认无误后执行：python migrate_knowledge_ids.py --apply")
+        print("确认无误后执行：python tools/migrate_knowledge_ids.py --apply")
 
 
 if __name__ == "__main__":

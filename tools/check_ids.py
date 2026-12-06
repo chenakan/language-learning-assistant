@@ -3,8 +3,8 @@
 用途：knowledge_ids.json 被人手工改过之后，确认 mock.py 里引用的
 所有 ID 都还能在 json 里找到，避免出题被白名单过滤、错题归不了类。
 
-用法（在前端目录下）：
-    python check_ids.py
+用法（在仓库根目录下）：
+    python tools/check_ids.py
 """
 
 import json
@@ -12,7 +12,9 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-KB_FILE = os.path.join(HERE, "knowledge_ids.json")
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+KB_FILE = os.path.join(ROOT, "knowledge_ids.json")
 
 if not os.path.exists(KB_FILE):
     print(f"❌ 找不到 {KB_FILE}")
@@ -71,6 +73,12 @@ if clash:
 # ---------- 输出 ----------
 print(f"知识点总数：{len(kb)}")
 from collections import Counter
+
+# Windows 控制台默认 GBK，输出 emoji 会抛 UnicodeEncodeError
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 for ch, n in Counter(x.get("chapter") for x in kb).items():
     print(f"  {ch}：{n}")
 
