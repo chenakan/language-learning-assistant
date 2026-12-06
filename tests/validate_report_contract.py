@@ -6,7 +6,7 @@
 不带参数时默认校验 fixtures/learning_report_sample.json（四号位 2026-11-22 真实样例）。
 退出码 0 = 全部通过；1 = 存在失败项。联调时四号位每发一版新样例，重跑一次本脚本即可。
 
-校验依据：学习报告核心契约 v1，字段说明见 docs/frontend.md。
+校验依据：学习报告核心契约 v1，字段说明见 docs/interface-contract.md §1。
 """
 
 import json
@@ -19,13 +19,16 @@ DEFAULT_SAMPLE = os.path.join(BASE_DIR, "fixtures", "learning_report_sample.json
 
 # 与契约 §0 完全一致的知识点白名单
 WHITELIST = [
-    "basic.data_types", "basic.variables", "basic.operators", "basic.io", "basic.cast",
-    "flow.if_switch", "flow.loops", "flow.nested",
-    "array.basic", "array.out_of_bounds", "string.basic",
-    "func.basic", "func.params", "func.recursion",
-    "pointer.basic", "pointer.array_relation", "pointer.dangling", "memory.malloc_free",
-    "struct.basic", "file.basic",
-    "preproc.macro", "preproc.include", "stdlib.common",
+    
+  "basics.data.type", "basics.variable.init", "basics.operator.precedence", "basics.integer.division", "basics.type.conversion", "basics.format.io",
+  "control.if.else", "control.switch.break", "control.for.boundary", "control.while.do", "control.break.continue", "control.nested.loop",
+  "array.basic", "array.out.of.bounds", "string.termination", "array.parameter.decay", "string.copy.compare",
+  "func.declaration", "func.pass.by.value", "func.return", "func.local.scope", "func.recursion", "func.prototype.missing", "func.array.parameter",
+  "struct.memory.alignment", "struct.pointer.access", "struct.array", "file.open.mode", "file.binary.io", "file.close",
+  "pointer.basic", "pointer.array.relation", "pointer.dangling", "memory.malloc.free", "pointer.null", "pointer.const", "pointer.string", "memory.realloc",
+  "preprocessor.macro", "preprocessor.header.guard", "preprocessor.conditional", "stdlib.formatted.io", "stdlib.dynamic.memory"
+
+
 ]
 
 STATUS_ENUM = {"未评估", "已达成", "已逾期", "进行中"}
@@ -126,7 +129,7 @@ def validate(sample: dict):
                   and f"{t['previous_7d_accuracy']:.1f}%" in reply
                   and f"{t['change']:.1f}" in reply)
         m2 = re.search(r"其余 (\d+) 个知识点", reply)
-        check("reply 未评估知识点数 + 已评估数 == 白名单总数(23)",
+        check("reply 未评估知识点数 + 已评估数 == 白名单总数(43)",
               m2 is not None and int(m2.group(1)) + len(mastery) == len(WHITELIST),
               f"其余 {m2.group(1) if m2 else '?'} + 已评估 {len(mastery)}，白名单 {len(WHITELIST)}")
 
