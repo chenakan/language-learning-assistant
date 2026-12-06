@@ -145,5 +145,5 @@ def main():
     print("全部通过。")
 
 
-if __name__ == "__&#8203；main__":
+if __name__=="__&#8203;main__":
     main()
