@@ -1,7 +1,7 @@
 """C Tutor · C 语言智能助教 —— 首页 / 导航。
 
 运行（在仓库根目录执行）：
-    streamlit run app/main.py
+    streamlit run main.py
 """
 
 import streamlit as st
@@ -51,7 +51,7 @@ with k2:
     kpi_card("错题本", str(len(mistakes)), "含自动回流", COLORS["danger"], "📕")
 with k3:
     kpi_card("总体掌握度", str(overall) if overall is not None else "未评估",
-             "答对率", COLORS["purple"], "🎯")
+             "时间衰减加权（每 7 天减半）", COLORS["purple"], "🎯")
 with k4:
     kpi_card("成就", f"{unlocked}/{len(achs)}", f"当前连击 {streak}", COLORS["warn"], "🏅")
 

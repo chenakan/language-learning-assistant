@@ -169,9 +169,9 @@ if "cur_q" in st.session_state and st.session_state.cur_q:
                     # API 模式工作流不再写错题，由前端回流
                     state.add_mistake(
                         count_as_wrong=False,  # 上面已 add_practice 记过一次
-                        question=q["stem"][:60],
-                        my_answer=str(submit_answer)[:40],
-                        correct_answer=str(q.get("answer", ""))[:40],
+                        question=q["stem"],
+                        my_answer=str(submit_answer),
+                        correct_answer=str(q.get("answer", "")),
                         explanation=q.get("explanation", ""),
                         reason="练习判题判定错误，自动回流错题本",
                         knowledge_id=kid,

@@ -159,18 +159,17 @@ _FALLBACK_QUESTIONS = [
     },
 ]
 
-# ---------- 题库（唯一数据源：仓库根 data/question_reviewed_86.json） ----------
+# ---------- 题库（唯一数据源：data/question_reviewed_86.json） ----------
 # 仓库里只保留 data/question_reviewed_86.json 一份，避免两份题库各自漂移。
+# 仓库根布局下 mock.py 就在根目录，_BASE_DIR 即仓库根，所以 data/ 相对它解析。
 # - 容器：构建时把 data 那份复制成同目录 questions.json，这里优先读到它
-# - 本地开发：没有 questions.json 时读仓库根 data/ 那份
+# - 本地开发：没有 questions.json 时读 data/ 那份
 # - 都没有 / 解析失败：回退内置 12 题，保证页面永远能跑
-# 注意：app/data/ 是运行库目录（.gitignore 已忽略），题库不能放在那里，否则不会进仓库。
+# 注意：data/ 同时放运行库（*.db，已被 .gitignore 忽略）和题库（本题文件，需提交进仓库）。
 _BASE_DIR = _os.path.dirname(_os.path.abspath(__file__))
-_REPO_ROOT = _os.path.dirname(_BASE_DIR)
 _QUESTION_FILES = [
-    _os.path.join(_BASE_DIR, "questions.json"),                          # 容器内构建产物
-    _os.path.join(_REPO_ROOT, "data", "question_reviewed_86.json"),      # 仓库根 data/（唯一数据源，提交进仓库）
-    _os.path.join(_BASE_DIR, "data", "question_reviewed_86.json"),       # 兼容旧布局（app/data/，已被 gitignore）
+    _os.path.join(_BASE_DIR, "questions.json"),                      # 容器内构建产物
+    _os.path.join(_BASE_DIR, "data", "question_reviewed_86.json"),   # 仓库 data/（唯一数据源，提交进仓库）
 ]
 
 
