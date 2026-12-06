@@ -36,7 +36,7 @@ with scol:
     streak_badge(state.get_streak())
 
 # ---------- 薄弱点推荐 ----------
-section_title("薄弱点推荐", "掌握度最低的知识点优先练（时间衰减加权正确率）")
+section_title("薄弱点推荐", "掌握度最低的知识点优先练（按作答记录实时计算）")
 weak = state.weak_points(3)
 wcols = st.columns(3)
 for i, (kid, score) in enumerate(weak):

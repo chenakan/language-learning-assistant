@@ -476,19 +476,19 @@ DEMO_MISTAKES = [
 ]
 
 DEMO_PRACTICE_RECORDS = [
-    {"question_id": "q_basic_001", "knowledge_id": "basics.variable.init", "is_correct": True, "answered_at": "11-15"},
-    {"question_id": "q_basic_002", "knowledge_id": "basics.format.io", "is_correct": False, "answered_at": "11-15"},
-    {"question_id": "q_basic_002", "knowledge_id": "basics.format.io", "is_correct": True, "answered_at": "11-17"},
-    {"question_id": "q_flow_001", "knowledge_id": "control.if.else", "is_correct": True, "answered_at": "11-16"},
-    {"question_id": "q_array_001", "knowledge_id": "array.out.of.bounds", "is_correct": True, "answered_at": "11-17"},
-    {"question_id": "q_array_002", "knowledge_id": "array.basic", "is_correct": True, "answered_at": "11-18"},
-    {"question_id": "q_string_001", "knowledge_id": "string.termination", "is_correct": False, "answered_at": "11-18"},
-    {"question_id": "q_func_001", "knowledge_id": "func.pass.by.value", "is_correct": True, "answered_at": "11-19"},
-    {"question_id": "q_pointer_001", "knowledge_id": "pointer.basic", "is_correct": False, "answered_at": "11-19"},
-    {"question_id": "q_pointer_001", "knowledge_id": "pointer.basic", "is_correct": False, "answered_at": "11-20"},
-    {"question_id": "q_pointer_002", "knowledge_id": "pointer.array.relation", "is_correct": False, "answered_at": "11-20"},
-    {"question_id": "q_mem_001", "knowledge_id": "memory.malloc.free", "is_correct": False, "answered_at": "11-20"},
-    {"question_id": "q_struct_001", "knowledge_id": "struct.array", "is_correct": True, "answered_at": "11-20"},
+    {"question_id": "q_basic_001", "knowledge_id": "basics.variable.init", "is_correct": True, "answered_at": "11-15 10:00"},
+    {"question_id": "q_basic_002", "knowledge_id": "basics.format.io", "is_correct": False, "answered_at": "11-15 14:30"},
+    {"question_id": "q_basic_002", "knowledge_id": "basics.format.io", "is_correct": True, "answered_at": "11-17 09:15"},
+    {"question_id": "q_flow_001", "knowledge_id": "control.if.else", "is_correct": True, "answered_at": "11-16 16:40"},
+    {"question_id": "q_array_001", "knowledge_id": "array.out.of.bounds", "is_correct": True, "answered_at": "11-17 11:20"},
+    {"question_id": "q_array_002", "knowledge_id": "array.basic", "is_correct": True, "answered_at": "11-18 15:05"},
+    {"question_id": "q_string_001", "knowledge_id": "string.termination", "is_correct": False, "answered_at": "11-18 10:45"},
+    {"question_id": "q_func_001", "knowledge_id": "func.pass.by.value", "is_correct": True, "answered_at": "11-19 14:10"},
+    {"question_id": "q_pointer_001", "knowledge_id": "pointer.basic", "is_correct": False, "answered_at": "11-19 09:50"},
+    {"question_id": "q_pointer_001", "knowledge_id": "pointer.basic", "is_correct": False, "answered_at": "11-20 16:25"},
+    {"question_id": "q_pointer_002", "knowledge_id": "pointer.array.relation", "is_correct": False, "answered_at": "11-20 11:35"},
+    {"question_id": "q_mem_001", "knowledge_id": "memory.malloc.free", "is_correct": False, "answered_at": "11-20 15:15"},
+    {"question_id": "q_struct_001", "knowledge_id": "struct.array", "is_correct": True, "answered_at": "11-20 10:05"},
 ]
 
 DEMO_TREND = [

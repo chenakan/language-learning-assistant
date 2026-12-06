@@ -106,7 +106,11 @@ def _ts_of(s) -> int:
         try:
             dt = datetime.strptime(s, fmt)
             if fmt == "%m-%d %H:%M":
-                dt = dt.replace(year=datetime.now().year)
+                now = datetime.now()
+                dt = dt.replace(year=now.year)
+                # 跨年兜底：补今年后若落在未来，说明是去年的记录
+                if dt > now:
+                    dt = dt.replace(year=now.year - 1)
             return int(dt.timestamp())
         except ValueError:
             continue
