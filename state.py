@@ -1,15 +1,17 @@
 """本地状态：错题本 / 练习记录 / 掌握度 / 连击 / 成就 / 学习目标。
 
 高级版：SQLite 持久化（实施方案 §0.1「数据存在本地数据库里」），
-数据落在 app/data/xiaoyi.db，跨会话保留；真实后端就绪后由 /api/report 提供。
+运行库落在 app/data/xiaoyi.db（该目录在 .gitignore 中忽略，不进仓库），跨会话保留；
+题库在仓库根 data/question_reviewed_86.json（提交进仓库）。真实后端就绪后由 /api/report 提供。
 
 闭环（评分核心，答辩可讲）：
     做错 → 自动回流错题本 → 计入一次错误作答 → 掌握度下降 → 报告雷达图变化
 
-掌握度公式（与实施方案 §8④ 一致）：
-    掌握度 = 近期作答加权正确率 × 100
-    权重按时间指数衰减（每 5 条历史记录权重减半，越新越重要）
+掌握度公式（团队 v1.1 定稿口径）：
+    掌握度 = 时间衰减加权正确率 × 100
+    权重 w = 0.5 ^ (距今天数 ÷ 7)，即每 7 天权重减半，越新越重要
     无记录的知识点标「未评估」
+    真实模式下掌握度由四号位工作流计算并随判题/报告返回，前端只解析展示、零重算
 
 学习目标（新增，与四号位对接）：
     - 演示模式：SQLite 本地存储 + api.py 内存缓存
@@ -137,6 +139,24 @@ def _today() -> str:
     return datetime.now().strftime("%m-%d")
 
 
+def _parse_ts(s) -> float:
+    """answered_at 转时间戳。兼容 "%Y-%m-%d %H:%M:%S"、"%Y-%m-%d %H:%M"、
+    "%m-%d %H:%M" 与 "%m-%d"；无年份时补当年，落在未来则回退上一年。"""
+    s = str(s or "").strip()
+    now = datetime.now()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%m-%d %H:%M", "%m-%d"):
+        try:
+            dt = datetime.strptime(s, fmt)
+        except ValueError:
+            continue
+        if "%Y" not in fmt:
+            dt = dt.replace(year=now.year)
+            if dt > now:
+                dt = dt.replace(year=now.year - 1)
+        return dt.timestamp()
+    return 0.0
+
+
 def init() -> None:
     """每个页面开头调用一次：恢复学号、建表，默认库空则灌入演示数据。"""
     _restore_student()
@@ -146,7 +166,8 @@ def init() -> None:
             CREATE TABLE IF NOT EXISTS mistakes(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 question TEXT, my_answer TEXT, correct_answer TEXT,
-                reason TEXT, knowledge_id TEXT, error_type TEXT, created_at TEXT
+                reason TEXT, knowledge_id TEXT, error_type TEXT,
+                explanation TEXT, created_at TEXT
             );
             CREATE TABLE IF NOT EXISTS practice(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -166,6 +187,11 @@ def init() -> None:
             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
             """
         )
+        # 兼容旧库：v1.1 回流错题需要 explanation 列
+        try:
+            c.execute("ALTER TABLE mistakes ADD COLUMN explanation TEXT")
+        except sqlite3.OperationalError:
+            pass
         demo = _db_file == "xiaoyi.db"   # 指定学号时用干净库，避免串演示数据
         if demo and c.execute("SELECT COUNT(*) FROM mistakes").fetchone()[0] == 0:
             for m in mock.DEMO_MISTAKES:
@@ -258,22 +284,25 @@ def chapter_of(knowledge_id: str) -> str:
 
 def add_mistake(question: str, my_answer: str, correct_answer: str,
                 reason: str, knowledge_id: str, error_type: str = None,
-                count_as_wrong: bool = True) -> None:
+                count_as_wrong: bool = True, explanation: str = "") -> None:
     """录入错题。
 
     count_as_wrong=True（默认）：同时补一条错误作答记录，掌握度随之变化
     ——手动录错题时用这个，界面提示"已计入掌握度"才对得上。
     count_as_wrong=False：调用方已经记过作答（如练习页判错自动回流），
     避免一次判错扣两回。
+
+    explanation：题目解析，练习判错自动回流时带上，方便错题本里回看。
     """
     if error_type is None:
         error_type = mock.error_type_of(reason)
     with _db() as c:
         c.execute(
             "INSERT INTO mistakes(question,my_answer,correct_answer,reason,"
-            "knowledge_id,error_type,created_at) VALUES(?,?,?,?,?,?,?)",
+            "knowledge_id,error_type,explanation,created_at)"
+            " VALUES(?,?,?,?,?,?,?,?)",
             (question, my_answer, correct_answer, reason, knowledge_id,
-             error_type, _now()),
+             error_type, explanation, _now()),
         )
     if count_as_wrong:
         add_practice(f"manual_{knowledge_id}_{_now()}", knowledge_id, False)
@@ -327,20 +356,33 @@ def set_streak(v: int) -> None:
 # ---------- 掌握度 ----------
 
 def mastery(knowledge_id: str):
-    """单知识点掌握度 = 答对次数 ÷ 总作答次数 × 100，无记录返回 None（未评估）。
+    """单知识点掌握度 = 时间衰减加权正确率 × 100，无记录返回 None（未评估）。
 
-    简单比例，不做时间衰减：先错后对与先对后错结果相同，
-    避免旧记录被赋予更大权重导致方向反转。
+    权重 w = 0.5 ^ (距今天数 ÷ 7)，即每 7 天权重减半、越新越重要，
+    与四号位工作流 v1.1 定稿口径一致。真实模式下报告页直接用工作流
+    返回的 mastery，本函数仅演示模式本地兜底，保证两种模式数字口径相同。
     """
     with _db() as c:
         rows = c.execute(
-            "SELECT is_correct FROM practice WHERE knowledge_id=?",
+            "SELECT is_correct, answered_at FROM practice WHERE knowledge_id=?",
             (knowledge_id,),
         ).fetchall()
     if not rows:
         return None
-    correct = sum(1 for r in rows if r["is_correct"])
-    return round(correct / len(rows) * 100)
+    now_ts = datetime.now().timestamp()
+    num = den = 0.0
+    for r in rows:
+        ts = _parse_ts(r["answered_at"])
+        if ts <= 0:
+            continue
+        age_days = max(0.0, (now_ts - ts) / 86400.0)
+        w = 0.5 ** (age_days / 7.0)
+        den += w
+        if r["is_correct"]:
+            num += w
+    if den <= 0:
+        return None
+    return round(num / den * 100, 1)
 
 
 def overall_mastery():

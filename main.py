@@ -1,8 +1,7 @@
 """C Tutor · C 语言智能助教 —— 首页 / 导航。
 
-运行：
-    cd app
-    streamlit run main.py
+运行（在仓库根目录执行）：
+    streamlit run app/main.py
 """
 
 import streamlit as st
