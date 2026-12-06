@@ -6,7 +6,7 @@
 不带参数时默认校验 fixtures/learning_report_sample.json（四号位 2026-11-22 真实样例）。
 退出码 0 = 全部通过；1 = 存在失败项。联调时四号位每发一版新样例，重跑一次本脚本即可。
 
-校验依据：学习报告核心契约 v1，字段说明见 docs/frontend.md。
+校验依据：学习报告核心契约 v1，字段说明见 docs/interface-contract.md §1。
 """
 
 import json
@@ -129,7 +129,7 @@ def validate(sample: dict):
                   and f"{t['previous_7d_accuracy']:.1f}%" in reply
                   and f"{t['change']:.1f}" in reply)
         m2 = re.search(r"其余 (\d+) 个知识点", reply)
-        check("reply 未评估知识点数 + 已评估数 == 白名单总数(23)",
+        check("reply 未评估知识点数 + 已评估数 == 白名单总数(43)",
               m2 is not None and int(m2.group(1)) + len(mastery) == len(WHITELIST),
               f"其余 {m2.group(1) if m2 else '?'} + 已评估 {len(mastery)}，白名单 {len(WHITELIST)}")
 
