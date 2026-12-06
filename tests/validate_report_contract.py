@@ -19,13 +19,16 @@ DEFAULT_SAMPLE = os.path.join(BASE_DIR, "fixtures", "learning_report_sample.json
 
 # 与契约 §0 完全一致的知识点白名单
 WHITELIST = [
-    "basic.data_types", "basic.variables", "basic.operators", "basic.io", "basic.cast",
-    "flow.if_switch", "flow.loops", "flow.nested",
-    "array.basic", "array.out_of_bounds", "string.basic",
-    "func.basic", "func.params", "func.recursion",
-    "pointer.basic", "pointer.array_relation", "pointer.dangling", "memory.malloc_free",
-    "struct.basic", "file.basic",
-    "preproc.macro", "preproc.include", "stdlib.common",
+    
+  "basics.data.type", "basics.variable.init", "basics.operator.precedence", "basics.integer.division", "basics.type.conversion", "basics.format.io",
+  "control.if.else", "control.switch.break", "control.for.boundary", "control.while.do", "control.break.continue", "control.nested.loop",
+  "array.basic", "array.out.of.bounds", "string.termination", "array.parameter.decay", "string.copy.compare",
+  "func.declaration", "func.pass.by.value", "func.return", "func.local.scope", "func.recursion", "func.prototype.missing", "func.array.parameter",
+  "struct.memory.alignment", "struct.pointer.access", "struct.array", "file.open.mode", "file.binary.io", "file.close",
+  "pointer.basic", "pointer.array.relation", "pointer.dangling", "memory.malloc.free", "pointer.null", "pointer.const", "pointer.string", "memory.realloc",
+  "preprocessor.macro", "preprocessor.header.guard", "preprocessor.conditional", "stdlib.formatted.io", "stdlib.dynamic.memory"
+
+
 ]
 
 STATUS_ENUM = {"未评估", "已达成", "已逾期", "进行中"}
