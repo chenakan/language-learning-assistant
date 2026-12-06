@@ -933,6 +933,49 @@ class TestWorkflowCode(unittest.TestCase):
         self.assertFalse(out["evaluated"])
         self.assertEqual(json.loads(graded["new_records"]), [])
 
+    def test_api_grade_non_200_body_keeps_infra_error_type(self):
+        for status, et, fb in ((504, "judge_timeout", "判题超时"),
+                               (502, "sandbox_error", "沙箱执行异常"),
+                               (503, "sandbox_unavailable", "Docker 未运行"),
+                               (502, "invalid_judge_response", "响应非法")):
+            with self.subTest(status=status, error_type=et):
+                graded = self._api_grade(
+                    {"evaluated": False, "correct": None, "error_type": et,
+                     "retryable": True, "feedback": fb},
+                    status=status, ptype="output_predict", l1_correct="", l1_feedback="")
+                out = json.loads(graded["reply"])
+                self.assertEqual(out["error_type"], et)
+                self.assertTrue(out["retryable"])
+                self.assertFalse(out["evaluated"])
+                self.assertIsNone(out["correct"])
+                self.assertIsNone(out["score"])
+                self.assertIsNone(out["mastery"])
+                self.assertIn(fb, out["feedback"])
+                self.assertIn("不计成绩", out["feedback"])
+                self.assertEqual(json.loads(graded["new_records"]), [])
+                self.assertEqual(json.loads(graded["new_mistakes"]), [])
+
+    def test_api_grade_non_200_empty_body_falls_back_to_judge_unavailable(self):
+        for status in (0, 502, 503, 504):
+            with self.subTest(status=status):
+                graded = self._api_grade("{}", status=status, ptype="output_predict",
+                                         l1_correct="", l1_feedback="")
+                out = json.loads(graded["reply"])
+                self.assertEqual(out["error_type"], "judge_unavailable")
+                self.assertTrue(out["retryable"])
+                self.assertFalse(out["evaluated"])
+
+    def test_api_grade_choice_without_local_answer_keeps_body_error_type(self):
+        graded = self._api_grade(
+            {"evaluated": False, "correct": None, "error_type": "sandbox_unavailable",
+             "retryable": True, "feedback": "Docker 未运行"},
+            status=503, ptype="choice", l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertEqual(out["error_type"], "sandbox_unavailable")
+        self.assertFalse(out["evaluated"])
+        self.assertTrue(out["retryable"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
     def test_api_grade_compile_check_only_never_scores(self):
         graded = self._api_grade(
             {"correct": None, "evaluated": False, "compile_ok": True,
