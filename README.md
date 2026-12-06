@@ -357,10 +357,12 @@ volumes:
 | 文件 | 内容 |
 | --- | --- |
 | docs/frontend.md | 前端开发手册：页面说明、数据契约、联调验证 |
+| docs/interface-contract.md | 前后端数据契约 v1：入参、判题与报告字段定义 |
 | docs/position4_agent_judge.md | 判题服务设计与沙箱边界 |
 | docs/design.md | 方案设计与踩坑记录 |
 | docs/evaluation.md | 功能自检与样例评测 |
-| docs/答辩演示.pptx | 答辩 PPT |
+| docs/evaluation_cases.md | 评测样例集：20 条意图验收用例 |
+| docs/C语言智能助教-项目答辩-v6_20261206162600.pptx | 答辩 PPT（六分钟版） |
 | docs/demo.mp4 | 演示视频，现场断网时备用 |
 | docs/演示库说明.md | 演示数据说明：仓库为何不提交数据库、默认库如何初始化 |
 | docs/题库来源说明.md | 题库素材来源与边界声明 |
