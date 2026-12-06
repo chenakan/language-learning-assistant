@@ -207,7 +207,7 @@ with k3:
     mastery_vals = [m["score"] for m in report.get("mastery", [])]
     avg_mastery = round(sum(mastery_vals) / len(mastery_vals), 1) if mastery_vals else None
     kpi_card("平均掌握度", str(avg_mastery) if avg_mastery is not None else "未评估",
-             "按作答记录", COLORS["purple"], "🎯")
+             "时间衰减加权（每 7 天减半）", COLORS["purple"], "🎯")
 with k4:
     goals_cnt = len(report.get("goals", []))
     achieved = sum(1 for g in report.get("goals", []) if g.get("status") == "已达成")
