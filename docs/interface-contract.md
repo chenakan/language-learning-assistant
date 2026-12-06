@@ -1,7 +1,7 @@
 # C Tutor 数据契约 v1（四号位 · 契约源头）
 
 - 维护：4 号位（Agent 逻辑与工具开发，YJH2892）
-- 版本：v1 ｜ 更新日期：2026-12-06
+- 版本：v1.1 ｜ 更新日期：2026-12-06（v1 建档；v1.1 判题结构化 JSON + 半衰期定稿，见文末变更记录）
 - 权威实现：`dify_dsl/c_language_tutor_agent.yml`（32 节点 / 31 条边 / 9 类意图）
 - 引用方：`api.py`、`mock.py`、`docs/frontend.md`、`tests/validate_report_contract.py`、`tests/test_workflow_code.py`
 - 本文是前后端字段约定的唯一源头。实现与本文不一致时，以本文规定的契约为准并同步修改实现；改契约请先改本文（见 §7）。
@@ -29,7 +29,7 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 - 白名单外的 ID 一律不计掌握度、不写入作答记录（判题分支返回「知识点未识别，本次不计成绩」）。
 - 错题分布允许出现 `未归类`（错题缺 `knowledge_id` 时的兜底键），它不是知识点 ID。
 - 历史下划线风格 ID（如 `basic.data_types`、`memory.malloc_free`、`pointer.array_relation`）已废弃，不得再出现在新数据中。
-- 已知待同步项（2 号位）：`tests/validate_report_contract.py` 的 `WHITELIST` 仍是 23 个旧下划线 ID，需改为从 `knowledge_ids.json` 动态读取 43 个 ID；同步前该脚本对白名单相关检查项必然失败（见 §6）。
+- 同步状态：`tests/validate_report_contract.py` 的 `WHITELIST` 已于 2026-12-06 由二号位同步为 43 个点分 ID（提交 `b3e3dcd`），与本表一致。建议后续改为从 `knowledge_ids.json` 动态读取，避免再次漂移。
 
 ---
 
@@ -66,7 +66,7 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 ### §1.3 掌握度与薄弱点
 
 - `score` = 该知识点近期作答的**加权正确率 × 100**，`round(..., 1)`，取值 0–100，保留 1 位小数。
-- 权重 `w = 0.5 ** (age_days / 7)`，`age_days = max(0, (now - ts) / 86400)`；即**每 7 天权重减半**（半衰期常量待团队确认，见 §5）。
+- 权重 `w = 0.5 ** (age_days / 7)`，`age_days = max(0, (now - ts) / 86400)`；即**每 7 天权重减半**（团队已定稿，见 §5）。
 - 无任何记录的知识点**不出现在 `mastery` 中**（不是 0 分），由 `reply` 的「其余 N 个知识点：未评估」表达。
 - `weak_points` 阈值严格 `< 60`；无薄弱点时为空数组，`reply` 写「暂无明显薄弱」。
 
@@ -116,7 +116,7 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 |---|---|---|
 | `【AI 出题】` | 3 练习生成 | 单题 JSON 对象（§2.1） |
 | `【错题抽取】` | 2 错题录入 | 错题 JSON 对象（§2.2），跳过确认卡片 |
-| `【判题】` | 5 作答判题 | 人类可读判题反馈文本（§3），**不是 JSON** |
+| `【判题】` | 5 作答判题 | 判题结果 JSON 对象（§3.5），**v1.1 起由纯文本改为结构化** |
 | `【学习报告】` | 4 学习报告 | §1 的完整 JSON 对象 |
 
 普通聊天（不带前缀）仍返回自然语言 / Markdown，前端不得把普通文本交给报告解析器。
@@ -195,17 +195,85 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 
 ### §3.4 判题反馈与落库
 
-有效判题的 `reply` 固定结构：判定行（`回答正确 ✅` / `回答错误 ❌`）→ `题目：` → `你的答案：` → `正确答案：` → `解析：` → `📊 <id> 掌握度：<before> → <after>`；答错再加 `❌ 已自动记入错题本。`。多行内容用 ``` 围栏包裹。
+**聊天模式（无前缀）**的 `reply` 是人类可读文本，固定结构：判定行（`回答正确 ✅` / `回答错误 ❌`）→ `题目：` → `你的答案：` → `正确答案：` → `解析：` → `📊 <id> 掌握度：<before> → <after>`；答错再加 `❌ 已自动记入错题本。`。多行内容用 ``` 围栏包裹。此模式由工作流自行追加作答记录与错题。
 
-落库（由前端写入 SQLite，见 §4）：
+**API 模式（`【判题】` 前缀）**的 `reply` 是 §3.5 的 JSON 对象，可读文本放在 `feedback` 字段里。落库分工：
 
-- 作答记录追加 `{knowledge_id, correct, ts}`；
-- 答错时错题追加 `{question, my_answer, correct_answer, explanation, reason:"练习判题判定错误，自动回流错题本", knowledge_id, ts}`。
+- 作答记录：工作流在有效判题时追加 `{knowledge_id, correct, ts}` 到 `new_records`（会话侧遗留字段，不作为读取源）；**前端仍须自行把本次作答写入 SQLite，且只写一次**。
+- 错题回流：API 模式 `new_mistakes` 恒等于输入、`mistake_written` 恒为 `false`，**由前端在 `evaluated == true && correct == false` 时写入 SQLite**，字段为 `{question, my_answer, correct_answer, explanation, reason:"练习判题判定错误，自动回流错题本", knowledge_id, ts}`。
+- `evaluated == false` 时前端**不得**写入作答记录、错题、掌握度或连击变化。
 
-### §3.5 已知缺口（待授权后修）
+### §3.5 `【判题】` 结构化 JSON（v1.1，P0-02/03 已实现）
 
-- **P0-02 / P0-03**：`【判题】` 前缀目前返回纯文本，未提供机器可读 JSON（缺 `evaluated` / `compile_ok` / `retryable` / `error_type` 字段），前端无法区分「学生答错」与「基础设施异常」。修改方案已就绪，等团队授权后统一改 DSL + 测试 + 本文 §3。
-- 在此之前，前端按文本关键字（「不计成绩」「未识别」「暂时不可用」）降级展示，不得把异常当作答错写入错题本。
+`answer` 是一个 JSON 对象字符串（无代码块围栏）。前端 `JSON.parse(answer)` 后**先读 `evaluated`**，再读其余字段。
+
+| 字段 | 类型 | 约定 |
+|---|---|---|
+| `type` | string | 固定 `"grade_result"` |
+| `version` | number | 固定 `1` |
+| `evaluated` | bool | **是否完成有效判题**。`false` = 基础设施异常/题目缺失/配置错误/知识点未识别 → 不计成绩、零落库 |
+| `correct` | bool \| null | 学生是否答对；`evaluated == false` 时**必须为 `null`**（不得当作答错） |
+| `score` | number \| null | 答对 100、答错 0；`evaluated == false` 时为 `null`（不再是 0） |
+| `compile_ok` | bool \| null | 代码题编译是否通过；`choice` 恒为 `null`；服务不可用未知时为 `null` |
+| `retryable` | bool | 是否值得重试：基础设施异常 `true`；编译失败/题目缺失/配置错误/答对答错 `false`；`evaluated == true` 时恒 `false` |
+| `error_type` | string \| null | **判题异常类型**（不是错题归因五类）；`evaluated == true` 时为 `null`（不再是 `"无"`/`"待分析"`） |
+| `knowledge_id` | string | 白名单内 ID；未识别时为 `""` |
+| `question_type` | string | `choice` / `output_predict` / `programming` / `fill_blank` / `compile_check` |
+| `mastery` | number \| null | 判题**后**该知识点掌握度（1 位小数）；未落库时 `null` |
+| `mastery_before` | number \| null | 判题**前**掌握度；此前无记录为 `null` |
+| `record_written` | bool | 工作流是否已追加作答记录（等于 `evaluated`） |
+| `mistake_written` | bool | 恒 `false`，API 模式错题由前端回流（§3.4） |
+| `student_answer` / `correct_answer` / `question_summary` | string | 原样回传，供前端展示与错题入库 |
+| `feedback` | string | 人类可读点评；异常时含「本次不计成绩，不会写入错题本。」 |
+| `analysis` | string | 题目解析 |
+
+`error_type` 枚举：
+
+| 值 | 含义 | `retryable` |
+|---|---|---|
+| `judge_unavailable` | 判题服务不可用 / HTTP 非 200（代码题） | true |
+| `sandbox_unavailable` | 沙箱无法启动（Docker 未运行等） | true |
+| `judge_timeout` | 判题超时 | true |
+| `sandbox_error` | 沙箱执行异常 | true |
+| `invalid_judge_response` | 响应缺失或 `correct` 非 bool | true |
+| `compile_failed` | 代码未通过编译（题目代码或学生代码） | false |
+| `compile_check_only` | 纯编译题，只检查能否编译，不评价正确性 | false |
+| `not_evaluated` | 沙箱返回 `evaluated=false` 且未给出上述原因 | false |
+| `no_question` | 没有待判题目（未出题 / 内联与标记格式都缺失） | false |
+| `multi_question` | 一次提交多题被拦截 | false |
+| `parse_failed` | 作答解析失败 | false |
+| `missing_answer` | 选择题缺标准答案（判题配置错误） | false |
+| `unknown_knowledge_id` | 知识点不在 §0 白名单 | false |
+
+四个实测样例（本机执行 DSL `grade_result` 节点产出，下列为关键字段节选，完整对象含上表全部字段）：
+
+```json
+// ① 选择题答对（服务正常）
+{"type":"grade_result","version":1,"evaluated":true,"correct":true,"score":100,
+ "compile_ok":null,"retryable":false,"error_type":null,"knowledge_id":"basics.format.io",
+ "question_type":"choice","mastery":100.0,"mastery_before":null,
+ "record_written":true,"mistake_written":false,"feedback":"回答正确 ✅","analysis":"解析"}
+
+// ② 代码题判题服务不可用（异常，零落库）
+{"evaluated":false,"correct":null,"score":null,"compile_ok":null,"retryable":true,
+ "error_type":"judge_unavailable","feedback":"判题服务暂时不可用，选择题可本地判，代码判题请稍后重试。\n本次不计成绩，不会写入错题本。"}
+
+// ③ 题目代码编译失败（异常，零落库，不可重试）
+{"evaluated":false,"correct":null,"score":null,"compile_ok":false,"retryable":false,
+ "error_type":"compile_failed","feedback":"题目代码未通过编译，本次不计成绩。请重新出题后再作答。"}
+
+// ④ 选择题答错（有效判题，前端负责错题回流）
+{"evaluated":true,"correct":false,"score":0,"compile_ok":null,"retryable":false,
+ "error_type":null,"mastery":0.0,"record_written":true,"mistake_written":false}
+```
+
+前端处理规则（五号位）：
+
+1. `evaluated == false` → 只展示 `feedback`，按 `retryable` 决定「重试」还是「重新出题/检查输入」；**不写错题、不更新掌握度与连击**。
+2. `evaluated == true` → 按 `correct` 更新连击与掌握度（取 `mastery`），`correct == false` 时自行回流错题本。
+3. `error_type` 是判题异常类型，**不要**把它当作错题归因五类（概念混淆/审题不清/计算失误/方法选择错误/记忆偏差）；归因仍来自 `【错题抽取】` 或前端按 `reason` 推断。
+4. 兼容：`score`/`correct`/`error_type`/`mastery`/`feedback`/`analysis` 六键保留，但 `correct`/`score` 现在可为 `null`、`error_type` 正常时为 `null`。`bool(payload.get("correct"))` 与 `int(score)` 这类写法必须改（`api.py` 判题解析处）。
+5. 服务不可用时选择题仍会本地判（`feedback` 带「（本地判题）」，`evaluated == true`），代码题不会本地判。
 
 ---
 
@@ -226,7 +294,7 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 新错题计入一次错误作答；无记录 → 未评估（null，不是 0 分）
 ```
 
-- 半衰期 7 天为当前实现常量，**待团队确认**（P1-01）；若调整，须同步 DSL、`tests/test_workflow_code.py`、本文与前端文案。
+- 半衰期 **7 天**已由团队于 2026-12-06 确认为最终口径（原 P1-01 关闭）。`mastery_report` 与 `grade_result` 两处 `score()` 均为 `0.5 ** (age_days / 7)`，测试有对应断言；若日后调整，须同步 DSL、`tests/test_workflow_code.py`、本文与前端文案。
 - `docs/frontend.md`「掌握度公式」章节现写「每 5 条历史记录权重减半」，与实现不符，属五号位文案待更新项。
 
 ---
@@ -243,11 +311,12 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 
 当前样例关键值：`total_attempts=8`、`correct_attempts=4`、已评估 4 个知识点（`memory.malloc.free` 12.1、`pointer.basic` 33.3、`array.basic` 35.6、`pointer.array.relation` 100.0）、`其余 39 个知识点：未评估`（39 + 4 = 43）、错题合计 4 条、`trend = {20.0, 100.0, -80.0}`、目标状态覆盖 `进行中` / `已达成` / `未评估`。
 
-校验现状（2026-12-06 实测）：
+校验现状（2026-12-06 实测，合并 main `77fc81e` 后）：
 
-- 脚本现状（`WHITELIST` 仍为 23 个旧 ID）：**31/34**，3 项失败全部是白名单口径问题（mastery 白名单、goal `pointer.array.relation` 白名单、「其余 N + 已评估数 == 白名单总数」），属 2 号位待修项。
-- 把 `WHITELIST` 换成 `knowledge_ids.json` 的 43 个 ID 后：**34/34 全通过**，样例本身无契约缺陷。
+- `python tests/validate_report_contract.py` → **34/34 全通过**（二号位已把 `WHITELIST` 同步为 43 个点分 ID，样例为本分支实跑重生成版）。
+- 对照记录：main `77fc81e` 上手改的那份样例（只把 reply 的「其余 35」改成「其余 39」，`mastery`/`goals` 仍是 `memory.malloc_free`、`pointer.array_relation` 等旧下划线 ID 与旧数值）实测 **32/34**，失败项为 mastery 白名单与 goal 白名单；本分支样例已取代该版本，合并时以本分支为准。
 - 复跑：`python tests/validate_report_contract.py`（Windows 控制台建议 `PYTHONIOENCODING=utf-8`）。
+- 工作流回归：`python tests/test_workflow_code.py` → **70 项全通过**（原 55 项 + 判题结构化 JSON 新增 15 项）。
 
 ---
 
@@ -255,5 +324,14 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 
 1. 先改本文（标注版本与日期），再改 DSL 代码节点 / 测试 / 样例，最后通知五号位同步前端解析。
 2. 涉及 §0 ID 变更：同步 `knowledge_ids.json`、DSL 全部 `WL`、`tests/test_workflow_code.py STANDARD_IDS`、`tests/validate_report_contract.py WHITELIST`，跑 `tools/check_ids.py`。
-3. 涉及 §1 字段变更：重生成 §6 两个 fixtures，跑契约校验脚本至全通过，并更新 `docs/frontend.md` 与 `docs/联调验证报告.md` 中的数字。
+3. 涉及 §1 字段变更：重生成 §6 两个 fixtures，跑契约校验脚本至全通过，并更新 `docs/frontend.md` 中的数字。
 4. 提交走个人分支 → PR，不直接推 main；样例与文档不得包含任何真实 API Key。
+
+---
+
+## 变更记录
+
+| 版本 | 日期 | 变更 | 影响方 |
+|---|---|---|---|
+| v1 | 2026-12-06 | 建档：§0 43 ID 白名单、§1 学习报告契约、§2 四前缀接口、§3 判题契约、§4 数据源、§5 公式、§6 样例复跑、§7 变更流程；样例按 43 ID 实跑重生成 | 五号位（引用不再悬空）、二号位（白名单口径） |
+| v1.1 | 2026-12-06 | 团队授权后：`【判题】` 前缀改为结构化 JSON，新增 `evaluated`/`compile_ok`/`retryable` 与机器可读 `error_type`（§3.5）；`correct`/`score` 异常时为 `null`，`error_type` 正常时为 `null`；明确 API 模式错题由前端回流（§3.4）。半衰期 7 天定稿（§5）。二号位白名单已同步，契约校验 34/34；工作流回归 70 项 | **五号位必须改判题解析**（`api.py` 判题处先读 `evaluated`，勿把 `null` 当答错、勿把异常 `error_type` 当归因五类）；一号位需重新导入发布 DSL |
