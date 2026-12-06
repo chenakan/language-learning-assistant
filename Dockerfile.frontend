@@ -1,4 +1,4 @@
-# 前端镜像：五号位 Streamlit 四页面
+# 前端镜像：五号位 Streamlit 五页面（知识点问答 / 错题本 / 针对性练习 / 学习报告 / 学习目标）
 # 基础镜像复用团队已在用的 langgenius/dify-api:1.19.0
 #   原因：国内直连 Docker Hub 会超时（auth.docker.io 不可达），而该镜像评委本来就要拉，不增加下载量
 FROM langgenius/dify-api:1.19.0
