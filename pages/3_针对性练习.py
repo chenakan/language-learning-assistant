@@ -150,54 +150,95 @@ if "cur_q" in st.session_state and st.session_state.cur_q:
                 st.warning("请先作答。")
                 st.stop()
             # 判题：演示模式本地判 + api.grade 拿点评；真实模式走后端
+            # 题目信息内联进判题请求，判题服务不依赖 last_practice
+            result = api.grade(qid, submit_answer, question=q)
             if api.USE_MOCK:
-                ok, score = state.judge(q, submit_answer)
-                result = api.grade(qid, submit_answer, question=q)
-            else:
-                # 题目信息内联进判题请求，判题服务不依赖 last_practice
-                result = api.grade(qid, submit_answer, question=q)
-                ok, score = result.get("correct", False), result.get("score", 0)
+                ok_mock, _score = state.judge(q, submit_answer)
+                result["evaluated"] = True
+                result["correct"] = ok_mock
 
-            # 闭环：记录作答 + 掌握度更新 + 连击；做错自动回流错题本
-            state.add_practice(qid, q.get("knowledge_id", ""), ok)
-            state.set_streak(state.get_streak() + 1 if ok else 0)
-            if not ok:
-                state.add_mistake(
-                    count_as_wrong=False,  # 上面已 add_practice 记过一次
-                    question=q["stem"][:60],
-                    my_answer=str(submit_answer)[:40],
-                    correct_answer=str(q.get("answer", ""))[:40],
-                    reason="练习判错自动回流（待归因）",
-                    knowledge_id=q.get("knowledge_id", ""),
-                    error_type="待分析",
-                )
-            st.session_state.last_result = {"ok": ok, "answer": q.get("answer", "-"),
-                                            "explanation": q.get("explanation", ""),
-                                            "kid": q.get("knowledge_id", ""),
-                                            "feedback": result.get("feedback", "")}
+            evaluated = result.get("evaluated", True)
+            ok = result.get("correct") if evaluated else None
+            kid = q.get("knowledge_id", "")
+
+            # 契约 v1.1：只有真正判出对错才落库；未评估一律零落库
+            if evaluated:
+                state.add_practice(qid, kid, bool(ok))
+                state.set_streak(state.get_streak() + 1 if ok else 0)
+                if ok is False:
+                    # API 模式工作流不再写错题，由前端回流
+                    state.add_mistake(
+                        count_as_wrong=False,  # 上面已 add_practice 记过一次
+                        question=q["stem"][:60],
+                        my_answer=str(submit_answer)[:40],
+                        correct_answer=str(q.get("answer", ""))[:40],
+                        explanation=q.get("explanation", ""),
+                        reason="练习判题判定错误，自动回流错题本",
+                        knowledge_id=kid,
+                        error_type="待分析",
+                    )
+            st.session_state.last_result = {
+                "evaluated": evaluated,
+                "ok": ok,
+                "retryable": result.get("retryable", False),
+                "error_type": result.get("error_type"),
+                "mastery": result.get("mastery"),
+                "answer": q.get("answer", "-"),
+                "explanation": q.get("explanation", ""),
+                "kid": kid,
+                "feedback": result.get("feedback", ""),
+            }
             st.session_state.answered = True
             st.rerun()
     else:
         r = st.session_state.get("last_result", {})
-        ok = r.get("ok", False)
-        pill_cls = "pill" if ok else "pill warn"
-        streak_now = state.get_streak()
-        streak_html = f'<span class="pill">🔥 连击 {streak_now}</span>' if streak_now >= 2 else ""
-        st.markdown(
-            f'<div class="card"><span class="{pill_cls}">'
-            f'{"回答正确 ✅" if ok else "回答错误 ❌ 已自动回流错题本"}</span>{streak_html}'
-            f'<div class="hint" style="margin-top:8px">正确答案：{r.get("answer", "-")}</div>'
-            f'<div style="margin-top:8px">💡 {r.get("explanation", "")}</div>'
-            f'<div class="hint" style="margin-top:8px">该知识点最新掌握度：'
-            f'{state.mastery(r.get("kid", ""))}</div></div>',
-            unsafe_allow_html=True,
-        )
-        if not ok:
-            st.info("这道题已进入错题本（② 页面可查看），对应知识点掌握度已下降。")
-        st.caption("点评：" + r.get("feedback", ""))
-        if st.button("🎲 再来一题（同知识点）", type="primary", width="stretch"):
-            _new_question()
-            st.rerun()
+        evaluated = r.get("evaluated", True)
+        ok = r.get("ok")
+        kid = r.get("kid", "")
+
+        if not evaluated:
+            # 未评估：不是答错，零落库，按 retryable 决定按钮
+            st.markdown(
+                '<div class="card"><span class="pill warn">⚠️ 本题未评估</span>'
+                f'<div style="margin-top:8px">'
+                f'{r.get("feedback") or "判题服务暂时不可用，本题未计入成绩与掌握度。"}</div>'
+                f'<div class="hint" style="margin-top:8px">'
+                f'异常类型：{r.get("error_type") or "not_evaluated"}'
+                " · 未写入作答记录、未更新掌握度、未回流错题</div></div>",
+                unsafe_allow_html=True,
+            )
+            if r.get("retryable"):
+                if st.button("🔁 重试判题", type="primary", width="stretch"):
+                    st.session_state.answered = False
+                    st.rerun()
+            else:
+                if st.button("🎲 重新出题", type="primary", width="stretch"):
+                    _new_question()
+                    st.rerun()
+        else:
+            pill_cls = "pill" if ok else "pill warn"
+            streak_now = state.get_streak()
+            streak_html = f'<span class="pill">🔥 连击 {streak_now}</span>' if streak_now >= 2 else ""
+            # 掌握度优先取工作流返回值，缺失才本地兜底
+            m_now = r.get("mastery")
+            if not isinstance(m_now, (int, float)):
+                m_now = state.mastery(kid)
+            m_txt = f"{round(m_now)}" if isinstance(m_now, (int, float)) else "未评估"
+            st.markdown(
+                f'<div class="card"><span class="{pill_cls}">'
+                f'{"回答正确 ✅" if ok else "回答错误 ❌ 已自动回流错题本"}</span>{streak_html}'
+                f'<div class="hint" style="margin-top:8px">正确答案：{r.get("answer", "-")}</div>'
+                f'<div style="margin-top:8px">💡 {r.get("explanation", "")}</div>'
+                f'<div class="hint" style="margin-top:8px">该知识点最新掌握度：'
+                f'{m_txt}</div></div>',
+                unsafe_allow_html=True,
+            )
+            if ok is False:
+                st.info("这道题已进入错题本（② 页面可查看），对应知识点掌握度已下降。")
+            st.caption("点评：" + (r.get("feedback") or ""))
+            if st.button("🎲 再来一题（同知识点）", type="primary", width="stretch"):
+                _new_question()
+                st.rerun()
 else:
     st.markdown(
         '<div class="card" style="text-align:center;padding:34px 20px">'

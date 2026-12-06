@@ -717,7 +717,22 @@ def generate_question(knowledge_id: str) -> dict:
 # ---------- 判题 ----------
 
 def grade(qid: str, answer: str, correct_answer: str = None, question: dict = None) -> dict:
-    """判题。出参：score / correct / error_type / mastery / feedback / analysis
+    """判题。契约 v1.1：answer 是 grade_result JSON，先读 evaluated。
+
+    出参：
+        evaluated       bool    是否真的判出对错
+        correct         bool?   evaluated=False 时为 None（不是答错）
+        score           int?    evaluated=False 时为 None
+        mastery         float?  判题后掌握度，前端直接展示、不重算
+        mastery_before  float?  判题前掌握度
+        compile_ok      bool?   代码题编译是否通过，choice 恒 None
+        error_type      str?    判题异常类型（judge_timeout 等），正常时恒 None
+        retryable       bool    未评估时是否可重试
+        feedback/analysis  str  展示用文案
+        mistake_written bool    恒 False——API 模式错题由前端回流
+
+    注意 error_type 是「判题异常类型」，不是错题归因五类
+    （概念混淆/审题不清/计算失误/方法选择错误/记忆偏差），两者不可混用。
 
     question（可选）：种子题库的题目对象，含 type / code / answer。
     真实模式把题型、代码、标准答案内联进判题请求，判题服务不依赖
@@ -739,12 +754,17 @@ def grade(qid: str, answer: str, correct_answer: str = None, question: dict = No
         time.sleep(0.3)
         ok = _norm_match(answer, correct_answer, question.get("type", "choice"))
         return {
+            "evaluated": True,
             "score": 100 if ok else 0,
             "correct": ok,
             "error_type": "无" if ok else "待分析",
             "mastery": None,
+            "mastery_before": None,
+            "compile_ok": None,
+            "retryable": False,
             "feedback": "回答正确，思路清晰。" if ok else "回答有误，看看解析，然后去错题本归因。",
             "analysis": "",
+            "mistake_written": False,
         }
 
     # 真实 Dify 调用：题目信息内联，判题服务不依赖会话上下文。
@@ -756,9 +776,10 @@ def grade(qid: str, answer: str, correct_answer: str = None, question: dict = No
         prompt += f"\n【题目代码】\n{question['code']}"
     prompt += (
         f"\n【标准答案】{correct_answer}\n【学生作答】{answer}\n"
-        "请判分并只输出一个 JSON 对象，字段："
-        "score（0-100）/ correct（true 或 false）/ "
-        "error_type（无/概念混淆/审题不清/计算失误/方法选择错误/记忆偏差）/ "
+        "请判分并只输出一个 JSON 对象（type=grade_result、version=1），字段："
+        "evaluated（true 或 false）/ correct / score（0-100）/ mastery / "
+        "mastery_before / compile_ok / retryable / "
+        "error_type（判题异常类型，正常时为 null）/ "
         "feedback（一句话点评）/ analysis（解析）。标准答案不要出现在回复中。"
     )
     resp = _dify_chat(prompt, conversation_id="", keep_session=False)
@@ -769,14 +790,59 @@ def grade(qid: str, answer: str, correct_answer: str = None, question: dict = No
         ca = correct_answer or ""
         ok = _norm_match(answer, ca, qtype)
         return {
+            "evaluated": True,
             "score": 100 if ok else 0,
             "correct": ok,
             "error_type": "无" if ok else "待分析",
             "mastery": None,
+            "mastery_before": None,
+            "compile_ok": None,
+            "retryable": False,
             "feedback": "回答正确，思路清晰。" if ok else "回答有误，看看解析，然后去错题本归因。",
             "analysis": "",
+            "mistake_written": False,
         }
 
+    # ---------- 契约 v1.1：answer 是 grade_result JSON，先读 evaluated ----------
+    if "evaluated" in payload:
+        if not payload.get("evaluated"):
+            # 未评估（服务不可用/超时/沙箱异常/编译失败/多题拦截等）：
+            # correct/score/mastery 一律 None——不是 0，不是答错，且零落库。
+            return {
+                "evaluated": False,
+                "correct": None,
+                "score": None,
+                "mastery": None,
+                "mastery_before": None,
+                "compile_ok": payload.get("compile_ok"),
+                "error_type": payload.get("error_type") or "not_evaluated",
+                "retryable": bool(payload.get("retryable")),
+                "feedback": str(payload.get("feedback") or "").strip(),
+                "analysis": str(payload.get("analysis") or "").strip(),
+                "mistake_written": False,
+            }
+
+        correct = payload.get("correct")
+        correct = bool(correct) if isinstance(correct, bool) else None
+        score = payload.get("score")
+        if not isinstance(score, (int, float)):
+            score = 100 if correct else 0
+        m, mb = payload.get("mastery"), payload.get("mastery_before")
+        return {
+            "evaluated": True,
+            "correct": correct,
+            "score": int(score),
+            "mastery": m if isinstance(m, (int, float)) else None,
+            "mastery_before": mb if isinstance(mb, (int, float)) else None,
+            "compile_ok": payload.get("compile_ok"),
+            "error_type": None,        # v1.1：评估成功时恒为 null
+            "retryable": False,
+            "feedback": str(payload.get("feedback") or "").strip(),
+            "analysis": str(payload.get("analysis") or "").strip(),
+            "mistake_written": False,  # API 模式错题回流由前端负责
+        }
+
+    # ---------- 兼容旧版（无 evaluated 字段）----------
     correct = bool(payload.get("correct"))
     score = payload.get("score")
     if not isinstance(score, (int, float)):
@@ -786,12 +852,17 @@ def grade(qid: str, answer: str, correct_answer: str = None, question: dict = No
         error_type = "无" if correct else "待分析"
     mastery = payload.get("mastery")
     return {
+        "evaluated": True,
         "score": int(score),
         "correct": correct,
         "error_type": error_type,
         "mastery": mastery if isinstance(mastery, (int, float)) else None,
+        "mastery_before": None,
+        "compile_ok": None,
+        "retryable": False,
         "feedback": str(payload.get("feedback") or "").strip(),
         "analysis": str(payload.get("analysis") or "").strip(),
+        "mistake_written": False,
     }
 
 
