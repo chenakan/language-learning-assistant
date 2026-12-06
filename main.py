@@ -28,7 +28,7 @@ st.markdown(
     '<div class="sub">限定学科的答案引擎：每一条结论可溯源，每一道错题可归因，每一次作答都沉淀为可量化的掌握度。</div>'
     '<div class="techstack">'
     "<span>RAG 检索增强</span><span>答案可溯源</span><span>gcc 沙箱判题</span>"
-    "<span>掌握度建模</span><span>学习目标追踪</span><span>SQLite 本地持久化</span><span>云端 + Ollama 双后端</span>"
+    "<span>掌握度建模</span><span>学习目标追踪</span><span>SQLite 本地持久化</span><span>云端大模型</span>"
     "</div></div>",
     unsafe_allow_html=True,
 )
@@ -52,7 +52,7 @@ with k2:
     kpi_card("错题本", str(len(mistakes)), "含自动回流", COLORS["danger"], "📕")
 with k3:
     kpi_card("总体掌握度", str(overall) if overall is not None else "未评估",
-             "时间衰减加权", COLORS["purple"], "🎯")
+             "答对率", COLORS["purple"], "🎯")
 with k4:
     kpi_card("成就", f"{unlocked}/{len(achs)}", f"当前连击 {streak}", COLORS["warn"], "🏅")
 
