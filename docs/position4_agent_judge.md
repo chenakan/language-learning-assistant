@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（70 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题结构化 JSON v1.1（evaluated/compile_ok/retryable/error_type、异常零落库、掌握度前后值、错题交前端回流）、判题内联题目解析（方案A：JSON+五号位标记格式）、聊天错题引导不超claim、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（73 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题结构化 JSON v1.1（evaluated/compile_ok/retryable/error_type、非 200 响应体透出基础设施异常类型、异常零落库、掌握度前后值、错题交前端回流）、判题内联题目解析（方案A：JSON+五号位标记格式）、聊天错题引导不超claim、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -187,6 +187,7 @@ python core/grader_server.py
 - **先读 `evaluated`**：`false` = 未完成有效判题（服务不可用/超时/沙箱异常/非法响应/编译失败/纯编译题/题目缺失/多题拦截/解析失败/缺标准答案/知识点不在白名单），此时 `correct`、`score`、`mastery`、`mastery_before` 一律 `null`，`error_type` 给出机器可读原因，`retryable` 指示是否值得重试；**零落库**：不写作答记录、不写错题、不更新掌握度与连击。
 - `evaluated == true` 时 `error_type` 恒 `null`（不再是 `"无"`/`"待分析"`），`score` 为 100 或 0，`mastery`/`mastery_before` 为判题后/前掌握度（此前无记录则 before 为 `null`）。
 - `compile_ok`：代码题编译是否通过；`choice` 恒 `null`，服务不可用导致未知时也为 `null`。
+- **基础设施异常类型按响应体透出（v1.2）**：判题服务对不可用/超时/沙箱异常返回非 200（503/504/502）+ 结构化响应体，工作流原样透出 `judge_timeout` / `sandbox_error` / `sandbox_unavailable` / `invalid_judge_response`；响应体为空或无法识别（含 HTTP 节点 default-value `status=0`、`body="{}"`）时统一 `judge_unavailable`。四者 `retryable` 均为 `true`、零落库，选择题本地 L1 兜底不受影响。
 - **落库分工**：API 模式 `mistake_written` 恒 `false`、`new_mistakes` 恒等于输入，错题由前端在 `evaluated && !correct` 时回流 SQLite；作答记录前端仍自行写一次（`record_written` 只表示工作流侧会话遗留字段已追加，不是读取源）。
 - `error_type` 是**判题异常类型**（13 个枚举值），不是错题归因五类（概念混淆/审题不清/计算失误/方法选择错误/记忆偏差）；归因仍来自【错题抽取】或前端按 `reason` 推断。
 - 判题服务不可用时选择题仍走本地 L1（`evaluated=true`，`feedback` 带「（本地判题）」），代码题不本地判。
@@ -314,7 +315,7 @@ prompt = "【判题】" + json.dumps(payload, ensure_ascii=False)
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
 python tests/test_grader.py -v        # 19 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 70 项 DSL 代码节点测试（无需 Docker）
+python tests/test_workflow_code.py -v # 73 项 DSL 代码节点测试（无需 Docker）
 python tests/validate_report_contract.py # 学习报告契约校验 34 项（读 fixtures 样例，需 43 ID 白名单）
 python tools/check_ids.py             # 43 知识点 / 86 道题 ID 一致性
 ```

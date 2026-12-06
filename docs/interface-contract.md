@@ -1,7 +1,7 @@
 # C Tutor 数据契约 v1（四号位 · 契约源头）
 
 - 维护：4 号位（Agent 逻辑与工具开发，YJH2892）
-- 版本：v1.1 ｜ 更新日期：2026-12-06（v1 建档；v1.1 判题结构化 JSON + 半衰期定稿，见文末变更记录）
+- 版本：v1.2 ｜ 更新日期：2026-12-06（v1 建档；v1.1 判题结构化 JSON + 半衰期定稿；v1.2 非 200 响应体透出基础设施 `error_type`，见文末变更记录）
 - 权威实现：`dify_dsl/c_language_tutor_agent.yml`（32 节点 / 31 条边 / 9 类意图）
 - 引用方：`api.py`、`mock.py`、`docs/frontend.md`、`tests/validate_report_contract.py`、`tests/test_workflow_code.py`
 - 本文是前后端字段约定的唯一源头。实现与本文不一致时，以本文规定的契约为准并同步修改实现；改契约请先改本文（见 §7）。
@@ -245,6 +245,8 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 | `missing_answer` | 选择题缺标准答案（判题配置错误） | false |
 | `unknown_knowledge_id` | 知识点不在 §0 白名单 | false |
 
+基础设施异常的透出规则（v1.2）：判题服务对基础设施异常返回**非 200 + 结构化响应体**（503 不可用/沙箱未启动、504 超时、502 沙箱异常/非法响应）。工作流按响应体的 `error_type` 原值透出（`judge_timeout` / `sandbox_error` / `sandbox_unavailable` / `invalid_judge_response`），`retryable` 恒 `true`、零落库；响应体为空或无法识别（含 Dify HTTP 节点 default-value `status_code=0`、`body="{}"`）时统一 `judge_unavailable`。选择题在服务不可达且本地有标准答案时仍走 L1 本地判（见下方前端规则 5），不受本条影响。
+
 四个实测样例（本机执行 DSL `grade_result` 节点产出，下列为关键字段节选，完整对象含上表全部字段）：
 
 ```json
@@ -316,7 +318,7 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 - `python tests/validate_report_contract.py` → **34/34 全通过**（二号位已把 `WHITELIST` 同步为 43 个点分 ID，样例为本分支实跑重生成版）。
 - 对照记录：main `77fc81e` 上手改的那份样例（只把 reply 的「其余 35」改成「其余 39」，`mastery`/`goals` 仍是 `memory.malloc_free`、`pointer.array_relation` 等旧下划线 ID 与旧数值）实测 **32/34**，失败项为 mastery 白名单与 goal 白名单；本分支样例已取代该版本，合并时以本分支为准。
 - 复跑：`python tests/validate_report_contract.py`（Windows 控制台建议 `PYTHONIOENCODING=utf-8`）。
-- 工作流回归：`python tests/test_workflow_code.py` → **70 项全通过**（原 55 项 + 判题结构化 JSON 新增 15 项）。
+- 工作流回归：`python tests/test_workflow_code.py` → **73 项全通过**（原 55 项 + 判题结构化 JSON 15 项 + 非 200 响应体透出基础设施 `error_type` 3 项）。
 
 ---
 
@@ -335,3 +337,4 @@ DSL 各代码节点的 `WL`、`tests/test_workflow_code.py` 的 `STANDARD_IDS` �
 |---|---|---|---|
 | v1 | 2026-12-06 | 建档：§0 43 ID 白名单、§1 学习报告契约、§2 四前缀接口、§3 判题契约、§4 数据源、§5 公式、§6 样例复跑、§7 变更流程；样例按 43 ID 实跑重生成 | 五号位（引用不再悬空）、二号位（白名单口径） |
 | v1.1 | 2026-12-06 | 团队授权后：`【判题】` 前缀改为结构化 JSON，新增 `evaluated`/`compile_ok`/`retryable` 与机器可读 `error_type`（§3.5）；`correct`/`score` 异常时为 `null`，`error_type` 正常时为 `null`；明确 API 模式错题由前端回流（§3.4）。半衰期 7 天定稿（§5）。二号位白名单已同步，契约校验 34/34；工作流回归 70 项 | **五号位必须改判题解析**（`api.py` 判题处先读 `evaluated`，勿把 `null` 当答错、勿把异常 `error_type` 当归因五类）；一号位需重新导入发布 DSL |
+| v1.2 | 2026-12-06 | 跨侧实跑复核发现：判题服务对基础设施异常返回非 200 + 结构化响应体，原实现只读 200 响应体，导致 504/502/503 一律标 `judge_unavailable`，`judge_timeout`/`sandbox_error`/`sandbox_unavailable`/`invalid_judge_response` 四个枚举在 API 模式不可达。现按响应体原值透出（§3.5），空体/无法识别仍 `judge_unavailable`；选择题本地 L1 兜底与零落库不变。工作流回归 70 → **73 项** | 五号位无需改解析（字段与语义不变，只是异常类型更精确）；一号位需重新导入发布 DSL |
