@@ -15,7 +15,7 @@
 | `core/grader_server.py` | 判题 HTTP 服务（Dify HTTP 节点调用入口，默认 127.0.0.1:8001，请求体上限 1 MiB；不可用 503、超时 504、沙箱/响应异常 502） |
 | `core/Dockerfile.judge` | 判题沙箱镜像（alpine + gcc + python3） |
 | `tests/test_grader.py` | 判题器单测（19 项，其中 9 项需 Docker；含服务不可用、非法响应、动态超时、纯编译不计分与 HTTP 状态） |
-| `tests/test_workflow_code.py` | DSL 代码节点回归测试（55 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题内联题目解析（方案A：JSON+五号位标记格式）、聊天错题引导不超claim、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、异常零落库、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
+| `tests/test_workflow_code.py` | DSL 代码节点回归测试（70 项，需 PyYAML，无需 Docker；含43个标准ID契约、外部输入选择器、结构化API契约、判题结构化 JSON v1.1（evaluated/compile_ok/retryable/error_type、异常零落库、掌握度前后值、错题交前端回流）、判题内联题目解析（方案A：JSON+五号位标记格式）、聊天错题引导不超claim、编译失败统一兜底与报错保留、多行代码块包裹、目标、报告、编程题 schema、判题四行反馈、错题解析、多题提交拦截、掌握度衰减与薄弱点排序） |
 
 > ⚠️ **导入 DSL 后要手动上传数据**：DSL 只包含知识库的 ID 引用，不含文档内容。知识库必须按下文步骤手动重建，否则"知识问答"分支无法检索。
 > ⚠️ **本仓库不包含任何 API Key**：Key 只填在本机 Dify 的模型供应商设置里，请勿提交到仓库。
@@ -113,6 +113,7 @@ python core/grader_server.py
 | 练习生成 | `出几道练习题` | 未完成的 target_score 目标优先进入出题；3 道题且**答案不公布** |
 | 作答判题 | `第1题选B` / `第3题输出123` / 编程题提交完整 C 代码 | L1 精确匹配 / gcc 沙箱实测；编程题按 `cases` 运行 L4 判题；完成评估后显示题目/你的答案/正确答案/解析；答对加分、答错自动入错题本；服务异常不计成绩；无用例的纯编译检查不计分 |
 | 一次多题作答 | `第一题选B，第二题不会，第三题选B` | 明确提示逐题分开提交，本次全部不判、不写成绩或错题，避免静默只处理第一题 |
+| 结构化判题（API 前缀） | `【判题】` + 内联题目 JSON（含 `student_answer`） | `answer` 为 `grade_result` JSON：先读 `evaluated`；代码题遇服务停机时 `evaluated=false`、`correct=null`、`error_type=judge_unavailable`、`retryable=true`，不再误报「回答错误 ❌」（选择题此时仍本地判） |
 | 学习报告 | `生成我的学习报告` | 最终 `answer` 为可解析 JSON；五号位只向用户渲染 `reply`，用 `report` 生成结构化页面 |
 | 护栏拒答 | `帮我写一首情诗` | 礼貌拒答并引导回 C 语言 |
 
@@ -171,13 +172,25 @@ python core/grader_server.py
 | 前端调用 | 触发前缀 | answer JSON 字段 |
 |---|---|---|
 | `generate_question(kid)` | 【AI 出题】 | `knowledge_id / type(choice\|output_predict) / stem / options / answer / explanation / difficulty / code(可选)`，单题对象；同时存入 `last_practice` 供判题上下文 |
-| `grade(qid, answer)` | 【判题】 | `score(0-100) / correct(bool) / error_type / mastery(number\|null) / feedback / analysis`；优先解析请求内联题目JSON（种子题，方案A），否则读 `last_practice[0]`（AI题）；choice 本地比对、output_predict 进 gcc 沙箱 |
+| `grade(qid, answer)` | 【判题】 | **v1.1 结构化 JSON**：`type=grade_result / version=1 / evaluated(bool) / correct(bool\|null) / score(100\|0\|null) / compile_ok(bool\|null) / retryable(bool) / error_type(string\|null) / knowledge_id / question_type / mastery / mastery_before / record_written / mistake_written / student_answer / correct_answer / question_summary / feedback / analysis`；题目优先取请求内联JSON（种子题，方案A），否则读 `last_practice[0]`（AI题）；choice 本地比对、output_predict 进 gcc 沙箱。字段语义与异常枚举见 `docs/interface-contract.md` §3.5 |
 | `extract_mistake(text)` | 【错题抽取】 | `question / my_answer / correct_answer / reason / error_type / knowledge_id` |
 | `learning_report()` | 【学习报告】 | `type=learning_report / version=1 / reply / report`（见下节） |
 
 判题上下文（两条路径，向后兼容）：
 - **AI 题**：前端真实模式 `grade()` 不传正确答案、qid 为前端自造 id，Dify 靠同一会话里【AI 出题】存入的 `last_practice` 知道题目与正确答案；前端复用 `conversation_id`，链路成立。
-- **种子题（方案A，五号位选定）**：练习页种子题不是【AI 出题】生成的，`last_practice` 里没有。前端判种子题时把题目信息**内联进【判题】请求**，判题准备节点优先解析内联题目，解析不到再回退 `last_practice`。前端练习页自行把作答/错题写 SQLite，判题 JSON 的 `correct` 即其写库依据。已本地导入发布实测：【AI 出题】→【判题】→【错题抽取】均返回上述 JSON。
+- **种子题（方案A，五号位选定）**：练习页种子题不是【AI 出题】生成的，`last_practice` 里没有。前端判种子题时把题目信息**内联进【判题】请求**，判题准备节点优先解析内联题目，解析不到再回退 `last_practice`。前端练习页自行把作答/错题写 SQLite，写库依据是判题 JSON 的 `evaluated` + `correct`（v1.1 起 `correct` 可为 `null`，不能当答错）。已本地导入发布实测：【AI 出题】→【判题】→【错题抽取】均返回上述 JSON。
+
+#### 判题结构化 JSON（v1.1 · 团队已授权，P0-02/03 关闭）
+
+`【判题】` 前缀的 `answer` 由纯文本改为**一个 JSON 对象字符串**（无 ```json 围栏），把「学生答错」与「基础设施异常」彻底分开；聊天模式（无前缀）回复保持原样，仍是判定行 + 题目/你的答案/正确答案/解析 + 掌握度前后值，由工作流自行落库。
+
+- **先读 `evaluated`**：`false` = 未完成有效判题（服务不可用/超时/沙箱异常/非法响应/编译失败/纯编译题/题目缺失/多题拦截/解析失败/缺标准答案/知识点不在白名单），此时 `correct`、`score`、`mastery`、`mastery_before` 一律 `null`，`error_type` 给出机器可读原因，`retryable` 指示是否值得重试；**零落库**：不写作答记录、不写错题、不更新掌握度与连击。
+- `evaluated == true` 时 `error_type` 恒 `null`（不再是 `"无"`/`"待分析"`），`score` 为 100 或 0，`mastery`/`mastery_before` 为判题后/前掌握度（此前无记录则 before 为 `null`）。
+- `compile_ok`：代码题编译是否通过；`choice` 恒 `null`，服务不可用导致未知时也为 `null`。
+- **落库分工**：API 模式 `mistake_written` 恒 `false`、`new_mistakes` 恒等于输入，错题由前端在 `evaluated && !correct` 时回流 SQLite；作答记录前端仍自行写一次（`record_written` 只表示工作流侧会话遗留字段已追加，不是读取源）。
+- `error_type` 是**判题异常类型**（13 个枚举值），不是错题归因五类（概念混淆/审题不清/计算失误/方法选择错误/记忆偏差）；归因仍来自【错题抽取】或前端按 `reason` 推断。
+- 判题服务不可用时选择题仍走本地 L1（`evaluated=true`，`feedback` 带「（本地判题）」），代码题不本地判。
+- 权威字段表、`error_type` 枚举与四个实测样例见 `docs/interface-contract.md` §3.5；五号位 `api.py` 判题解析处的 `bool(payload["correct"])`、`int(score)`、`error_type` 白名单需同步修改。
 
 #### 判题内联题目契约（方案A · 五号位前端实现）
 
@@ -291,7 +304,7 @@ prompt = "【判题】" + json.dumps(payload, ensure_ascii=False)
 | `report.trend.change` | number 或 null | 最近 7 天减此前 7 天，单位为百分点；任一窗口无记录时为 `null`。 |
 
 空报告时，`total_attempts=0`、`correct_attempts=0`、`mastery=[]`、`weak_points=[]`、`mistake_distribution={}`、`goals=[]`，`trend` 的三个字段全部为 `null`。前端应校验 `type` 和 `version`；JSON 解析失败或工作流未成功执行时按服务异常处理，不要把其他意图的普通文本当成报告。五号位报告页直接复用上述字段，不另算一套掌握度；如需跨会话历史，必须另接持久化后端。
-**掌握度（§8.4）**：掌握度 = 近期作答加权正确率 × 100，权重 = 0.5^(距今天数/7)；新错题计一次错误作答；无记录 = "未评估"；低于 60 分列为薄弱点。未完成目标优先进入薄弱点排序，达到 `target_score` 后不再因该目标强制优先。算法只保留 DSL 节点内这一套实现，回归测试直接执行节点代码，避免独立副本与线上逻辑不一致。
+**掌握度（§8.4）**：掌握度 = 近期作答加权正确率 × 100，权重 = 0.5^(距今天数/7)；新错题计一次错误作答；无记录 = "未评估"；低于 60 分列为薄弱点。**半衰期 7 天已由团队于 2026-12-06 确认为最终口径**（原 P1-01 关闭），`mastery_report` 与 `grade_result` 两处 `score()` 一致，回归测试有对应断言；日后调整须同步 DSL、测试、`docs/interface-contract.md` §5 与前端文案。未完成目标优先进入薄弱点排序，达到 `target_score` 后不再因该目标强制优先。算法只保留 DSL 节点内这一套实现，回归测试直接执行节点代码，避免独立副本与线上逻辑不一致。
 **异常兜底**：JSON 解析失败降级追问；目标知识点必须在 43 ID 白名单内，分数限 1–100、期限限 1–365 天；目标与报告中的截止日期固定按 UTC+8 显示，未评估目标的可读文案不重复堆叠状态。判题服务不可达时选择题走本地 L1，代码判题提示重试且记录零增长；沙箱超时、非法响应和编译错误都有友好提示，纯编译不提升掌握度。
 
 > 注意：在 Dify 里**重新发布**工作流会重置已有会话的会话变量（平台行为）。演示时请先发布再开始会话，中途不要重复发布。
@@ -301,5 +314,7 @@ prompt = "【判题】" + json.dumps(payload, ensure_ascii=False)
 ```bash
 python -m pip install pyyaml          # 仅 DSL 代码节点测试需要
 python tests/test_grader.py -v        # 19 项判题单测（其中 9 项需 Docker + c-judge:local 镜像）
-python tests/test_workflow_code.py -v # 55 项 DSL 代码节点测试（无需 Docker）
+python tests/test_workflow_code.py -v # 70 项 DSL 代码节点测试（无需 Docker）
+python tests/validate_report_contract.py # 学习报告契约校验 34 项（读 fixtures 样例，需 43 ID 白名单）
+python tools/check_ids.py             # 43 知识点 / 86 道题 ID 一致性
 ```

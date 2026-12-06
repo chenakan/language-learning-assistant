@@ -726,9 +726,16 @@ class TestWorkflowCode(unittest.TestCase):
                     prep["student_answer"], prep["correct_answer"], prep["question_summary"],
                     prep["l1_correct"], prep["l1_feedback"], "[]", "[]", prep["explanation"], query)
                 payload = json.loads(graded["reply"])
+                self.assertEqual(payload["type"], "grade_result")
+                self.assertEqual(payload["version"], 1)
+                self.assertTrue(payload["evaluated"])
                 self.assertEqual(payload["correct"], expect_correct)
                 self.assertEqual(payload["score"], 100 if expect_correct else 0)
-                self.assertIn(payload["error_type"], ("无", "待分析"))
+                self.assertIsNone(payload["error_type"])
+                self.assertIsNone(payload["compile_ok"])
+                self.assertFalse(payload["retryable"])
+                self.assertTrue(payload["record_written"])
+                self.assertFalse(payload["mistake_written"])
                 self.assertIn("feedback", payload)
                 self.assertIn("analysis", payload)
 
@@ -741,7 +748,11 @@ class TestWorkflowCode(unittest.TestCase):
             prep["student_answer"], prep["correct_answer"], prep["question_summary"],
             prep["l1_correct"], prep["l1_feedback"], "[]", "[]", "", query)
         payload = json.loads(graded["reply"])
-        self.assertFalse(payload["correct"])
+        self.assertFalse(payload["evaluated"])
+        self.assertIsNone(payload["correct"])
+        self.assertIsNone(payload["score"])
+        self.assertEqual(payload["error_type"], "no_question")
+        self.assertFalse(payload["retryable"])
         self.assertEqual(json.loads(graded["new_records"]), [])
 
     def test_api_mistake_outputs_structured_json(self):
@@ -860,6 +871,173 @@ class TestWorkflowCode(unittest.TestCase):
         prep = node_main("grade_prep")("{}", "[]", query)
         self.assertEqual(prep["knowledge_id"], "basics.integer.division")
         self.assertEqual(prep["l1_correct"], "true")
+
+    # ---------- 【判题】结构化 JSON：异常与学生答错分离（P0-02/03） ----------
+
+    def _api_grade(self, resp, status=200, ptype="choice", kid="basics.format.io",
+                   matched="true", student_answer="C", correct_answer="C",
+                   l1_correct="true", l1_feedback="回答正确 ✅", records="[]",
+                   mistakes="[]", explanation="解析"):
+        query = "【判题】" + json.dumps(
+            {"type": ptype, "student_answer": student_answer}, ensure_ascii=False)
+        body = resp if isinstance(resp, str) else json.dumps(resp, ensure_ascii=False)
+        return node_main("grade_result")(
+            body, status, kid, ptype, matched, student_answer, correct_answer, "题干",
+            l1_correct, l1_feedback, records, mistakes, explanation, query)
+
+    def test_api_grade_infra_anomaly_is_not_a_wrong_answer(self):
+        graded = self._api_grade({}, status=503, ptype="output_predict",
+                                 l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertFalse(out["evaluated"])
+        self.assertIsNone(out["correct"])
+        self.assertIsNone(out["score"])
+        self.assertEqual(out["error_type"], "judge_unavailable")
+        self.assertTrue(out["retryable"])
+        self.assertIn("不计成绩", out["feedback"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+        self.assertEqual(json.loads(graded["new_mistakes"]), [])
+
+    def test_api_grade_compile_failure_exposes_compile_ok(self):
+        graded = self._api_grade(
+            {"evaluated": False, "correct": None, "feedback": "编译没通过",
+             "detail": {"compile_ok": False, "compile_error": "error: expected ';'"}},
+            ptype="output_predict", l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertFalse(out["evaluated"])
+        self.assertIs(out["compile_ok"], False)
+        self.assertEqual(out["error_type"], "compile_failed")
+        self.assertFalse(out["retryable"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_grade_output_predict_success_exposes_compile_ok(self):
+        graded = self._api_grade(
+            {"correct": True, "evaluated": True, "feedback": "输出一致 ✅",
+             "detail": {"compile_ok": True}},
+            ptype="output_predict", l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertTrue(out["evaluated"])
+        self.assertIs(out["compile_ok"], True)
+        self.assertEqual(out["score"], 100)
+        self.assertIsNone(out["error_type"])
+        self.assertEqual(out["question_type"], "output_predict")
+
+    def test_api_grade_timeout_is_retryable(self):
+        graded = self._api_grade(
+            {"evaluated": False, "error_type": "judge_timeout", "retryable": True,
+             "feedback": "判题超时，本次不计成绩。", "detail": {"compile_ok": False}},
+            ptype="output_predict", l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertEqual(out["error_type"], "judge_timeout")
+        self.assertTrue(out["retryable"])
+        self.assertFalse(out["evaluated"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_grade_compile_check_only_never_scores(self):
+        graded = self._api_grade(
+            {"correct": None, "evaluated": False, "compile_ok": True,
+             "feedback": "编译通过 ✅ 仅检查能否编译"},
+            ptype="compile_check", l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertEqual(out["error_type"], "compile_check_only")
+        self.assertFalse(out["evaluated"])
+        self.assertIs(out["compile_ok"], True)
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_grade_choice_local_fallback_when_service_down(self):
+        graded = self._api_grade({}, status=503, l1_correct="true", l1_feedback="回答正确 ✅")
+        out = json.loads(graded["reply"])
+        self.assertTrue(out["evaluated"])
+        self.assertTrue(out["correct"])
+        self.assertIn("（本地判题）", out["feedback"])
+        self.assertIsNone(out["compile_ok"])
+        self.assertEqual(len(json.loads(graded["new_records"])), 1)
+
+    def test_api_grade_unknown_knowledge_id_is_not_evaluated(self):
+        graded = self._api_grade({"correct": True, "evaluated": True}, kid="memory.malloc_free")
+        out = json.loads(graded["reply"])
+        self.assertFalse(out["evaluated"])
+        self.assertEqual(out["error_type"], "unknown_knowledge_id")
+        self.assertEqual(out["knowledge_id"], "")
+        self.assertIsNone(out["mastery"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_grade_missing_standard_answer_is_not_evaluated(self):
+        graded = self._api_grade({}, status=503, correct_answer="",
+                                 l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertEqual(out["error_type"], "missing_answer")
+        self.assertFalse(out["evaluated"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_grade_invalid_response_is_retryable(self):
+        graded = self._api_grade({"foo": 1}, ptype="output_predict",
+                                 l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertEqual(out["error_type"], "invalid_judge_response")
+        self.assertTrue(out["retryable"])
+        self.assertFalse(out["evaluated"])
+
+    def test_api_grade_anomaly_overrides_sandbox_correct_flag(self):
+        graded = self._api_grade(
+            {"correct": True, "evaluated": False, "error_type": "sandbox_error",
+             "feedback": "沙箱异常"},
+            ptype="output_predict", l1_correct="", l1_feedback="")
+        out = json.loads(graded["reply"])
+        self.assertFalse(out["evaluated"])
+        self.assertIsNone(out["correct"])
+        self.assertEqual(out["error_type"], "sandbox_error")
+        self.assertTrue(out["retryable"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_grade_multi_question_interception_is_not_evaluated(self):
+        graded = self._api_grade(
+            {}, status=503, matched="false", l1_correct="",
+            l1_feedback="检测到一次提交了多题。当前每次只判一道，本次未判题、未记录成绩。")
+        out = json.loads(graded["reply"])
+        self.assertEqual(out["error_type"], "multi_question")
+        self.assertFalse(out["evaluated"])
+        self.assertEqual(json.loads(graded["new_records"]), [])
+
+    def test_api_grade_reports_mastery_before_and_after(self):
+        history = json.dumps([{"knowledge_id": "basics.format.io", "correct": False,
+                               "ts": time.time() - 86400}])
+        graded = self._api_grade({"correct": True, "evaluated": True}, records=history)
+        out = json.loads(graded["reply"])
+        self.assertEqual(out["mastery_before"], 0.0)
+        self.assertGreater(out["mastery"], 0.0)
+        self.assertTrue(out["record_written"])
+        self.assertEqual(len(json.loads(graded["new_records"])), 2)
+
+    def test_api_grade_wrong_answer_leaves_mistake_flow_to_frontend(self):
+        graded = self._api_grade({"correct": False, "evaluated": True},
+                                 student_answer="B", l1_correct="false")
+        out = json.loads(graded["reply"])
+        self.assertTrue(out["evaluated"])
+        self.assertFalse(out["correct"])
+        self.assertEqual(out["score"], 0)
+        self.assertIsNone(out["error_type"])
+        self.assertFalse(out["mistake_written"])
+        self.assertEqual(json.loads(graded["new_mistakes"]), [])
+        self.assertEqual(len(json.loads(graded["new_records"])), 1)
+
+    def test_api_grade_keeps_legacy_frontend_keys(self):
+        out = json.loads(self._api_grade({"correct": True, "evaluated": True})["reply"])
+        for key in ("score", "correct", "error_type", "mastery", "feedback", "analysis"):
+            self.assertIn(key, out)
+        for key in ("type", "version", "evaluated", "compile_ok", "retryable",
+                    "knowledge_id", "question_type", "mastery_before",
+                    "record_written", "mistake_written"):
+            self.assertIn(key, out)
+
+    def test_chat_grade_still_returns_readable_text(self):
+        graded = node_main("grade_result")(
+            json.dumps({"correct": True, "evaluated": True, "feedback": "回答正确 ✅"}),
+            200, "basics.format.io", "choice", "true", "C", "C", "题干",
+            "true", "回答正确 ✅", "[]", "[]", "解析", "第1题选C")
+        self.assertFalse(graded["reply"].strip().startswith("{"))
+        self.assertIn("题目：", graded["reply"])
+        self.assertIn("掌握度", graded["reply"])
 
 
 if __name__ == "__main__":
